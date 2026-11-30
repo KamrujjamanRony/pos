@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { UiSparkline } from './charts';
-import { UiCount } from './count';
+import { UiCount, type CountFormat } from './count';
 import { IconName, UiIcon } from './icon';
 
 /**
@@ -13,7 +13,7 @@ import { IconName, UiIcon } from './icon';
   imports: [UiIcon, UiCount, UiSparkline],
   template: `
     <div
-      class="surface-card group relative h-full overflow-hidden p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card"
+      class="surface-card group relative h-full overflow-hidden p-4 transition-[box-shadow,border-color] duration-300 hover:border-line-strong hover:shadow-card"
     >
       <!-- Decorative wash; purely presentational. -->
       <div
@@ -26,7 +26,7 @@ import { IconName, UiIcon } from './icon';
         <p class="text-[12.5px] font-medium text-muted">{{ label() }}</p>
         @if (icon(); as glyph) {
           <span
-            class="grid size-8 shrink-0 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110"
+            class="grid size-8 shrink-0 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
             [style.background]="soft()"
             [style.color]="accent()"
           >
@@ -54,9 +54,6 @@ import { IconName, UiIcon } from './icon';
             <ui-icon [name]="deltaUp() ? 'trendUp' : 'trendDown'" [size]="13" />
             {{ deltaLabel() }}
           </span>
-          @if (deltaCaption()) {
-            <span class="sr-only">{{ deltaCaption() }}</span>
-          }
         } @else {
           <span></span>
         }
@@ -83,7 +80,7 @@ import { IconName, UiIcon } from './icon';
 export class UiStat {
   readonly label = input.required<string>();
   readonly value = input(0);
-  readonly format = input<'money' | 'plain' | 'compact' | 'percent' | 'integer'>('money');
+  readonly format = input<CountFormat>('money');
   readonly prefix = input('');
   readonly suffix = input('');
   readonly icon = input<IconName | null>(null);

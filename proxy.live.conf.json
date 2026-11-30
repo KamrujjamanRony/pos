@@ -1,0 +1,9 @@
+{
+  "/api": {
+    "target": "https://apibiopro.amanstall.com/p",
+    "secure": true,
+    "changeOrigin": true,
+    "pathRewrite": { "^/api": "" },
+    "logLevel": "warn"
+  }
+}

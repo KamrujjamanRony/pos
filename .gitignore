@@ -42,3 +42,11 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Local-only files
+/.angular
+/.claude/*.local.*
+/.claude/settings.local.json
+
+# Superseded Next.js copy (the current Next app lives in ../pos-biopro-next)
+/nextjs/

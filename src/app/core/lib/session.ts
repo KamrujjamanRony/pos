@@ -1,0 +1,59 @@
+import type { AuthTokens, SessionUser } from "./models";
+import { createStore, readStorage, writeStorage } from "./store";
+
+const SESSION_KEY = "biopro-pos.session";
+
+export interface StoredSession {
+  tokens: AuthTokens;
+  user: SessionUser;
+}
+
+/**
+ * The signed-in session. Starts empty and is hydrated from storage on the
+ * client by `restoreSession()`, so server and first client render agree.
+ */
+export const session = createStore<StoredSession | null>(null);
+
+/** True once storage has been read; the shell waits for it before guarding. */
+export const sessionRestored = createStore(false);
+
+/** The session as last written by any tab. */
+export const storedSession = () => readStorage<StoredSession | null>(SESSION_KEY, null);
+
+export function restoreSession(): void {
+  if (sessionRestored.get()) return;
+  session.set(storedSession());
+  sessionRestored.set(true);
+
+  // Every tab follows the stored session. A refresh rotates the refresh token,
+  // so a tab still holding the old one would fail its next renewal and sign the
+  // user out; a sign-out in one tab ends the others too.
+  window.addEventListener("storage", (event) => {
+    if (event.key === SESSION_KEY || event.key === null) session.set(storedSession());
+  });
+}
+
+export function saveSession(next: StoredSession | null): void {
+  session.set(next);
+  writeStorage(SESSION_KEY, next ?? undefined);
+}
+
+export const currentToken = () => session.get()?.tokens.token ?? null;
+
+/** The claims inside a JWT, without verifying it — for display decisions only, never security. */
+export function tokenClaims(token: string | null | undefined): Record<string, unknown> {
+  try {
+    const part = (token ?? "").split(".")[1];
+    if (!part) return {};
+    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(part.length / 4) * 4, "="));
+    return JSON.parse(decodeURIComponent(escape(json))) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+/** Super admins (the `IsSuperAdmin` claim) see every screen whatever the menu grants say. */
+export function isSuperAdmin(stored: StoredSession | null): boolean {
+  return String(tokenClaims(stored?.tokens.token).IsSuperAdmin ?? "").toLowerCase() === "true";
+}
+export const currentUserName = () => session.get()?.user.userName ?? "Aman";

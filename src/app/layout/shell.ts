@@ -1,8 +1,17 @@
-import { Component, ElementRef, computed, effect, inject, viewChild } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
-import { inFlight } from '../core/http/interceptors';
+import { Component, ElementRef, computed, effect, untracked, viewChild } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { inject } from '@angular/core';
+import { inFlight } from '@/lib/api';
+import { keepFresh } from '@/lib/live-refresh';
+import { lookups } from '@/lib/lookups';
+import { session, sessionRestored } from '@/lib/session';
+import { watch } from '@/lib/store';
+import { keepSessionAlive } from '@/lib/token-refresh';
 import { AppCommandPalette } from './command-palette';
-import { LayoutService } from './layout.service';
+import { mobileNavOpen, restoreLayout } from './layout-state';
+import { currentPath } from './navigation';
+import { mayOpen } from './access-guard';
+import { access } from '@/lib/permissions';
 import { AppSidebar } from './sidebar';
 import { AppTopbar } from './topbar';
 
@@ -11,69 +20,129 @@ import { AppTopbar } from './topbar';
   selector: 'app-shell',
   imports: [RouterOutlet, AppSidebar, AppTopbar, AppCommandPalette],
   template: `
-    <!-- Indeterminate progress for in-flight requests. -->
-    <div
-      class="pointer-events-none fixed inset-x-0 top-0 z-120 h-0.5 overflow-hidden transition-opacity duration-300"
-      [class.opacity-0]="!busy()"
-      role="progressbar"
-      aria-label="Loading"
-      [attr.aria-hidden]="!busy()"
-    >
-      <div
-        class="h-full w-1/3 rounded-full bg-linear-to-r from-transparent via-brand to-transparent"
-        style="animation: sweep 1.1s linear infinite"
-      ></div>
-    </div>
-
-    <div class="flex h-dvh overflow-hidden bg-bg">
-      <!-- Desktop sidebar -->
-      <div class="hidden shrink-0 lg:block">
-        <app-sidebar />
+    @if (!restored() || !signedIn()) {
+      <div class="grid h-dvh place-items-center bg-bg" aria-busy="true">
+        <span
+          class="size-8 animate-spin rounded-full border-2 border-brand border-t-transparent"
+          aria-label="Loading"
+        ></span>
       </div>
-
-      <!-- Mobile drawer -->
-      @if (layout.mobileOpen()) {
+    } @else {
+      <!-- Indeterminate progress for in-flight requests. Mounted only while busy,
+           so an idle app runs no infinite animation underneath open dialogs. -->
+      @if (busy()) {
         <div
-          class="animate-fade fixed inset-0 z-50 bg-black/50 backdrop-blur-sm lg:hidden"
-          (click)="layout.closeMobile()"
-          aria-hidden="true"
-        ></div>
-        <div
-          class="fixed inset-y-0 left-0 z-50 lg:hidden"
-          style="animation: rise 0.32s var(--ease-out-expo) both"
+          class="animate-fade pointer-events-none fixed inset-x-0 top-0 z-120 h-0.5 overflow-hidden"
+          role="progressbar"
+          aria-label="Loading"
         >
-          <app-sidebar />
+          <div
+            class="h-full w-1/3 rounded-full bg-linear-to-r from-transparent via-brand to-transparent"
+            style="animation: sweep 1.1s linear infinite"
+          ></div>
         </div>
       }
 
-      <div class="flex min-w-0 flex-1 flex-col">
-        <app-topbar />
-        <main #scroller class="min-h-0 flex-1 overflow-y-auto">
-          <div class="mx-auto w-full max-w-[1600px] p-4 sm:p-6">
-            <router-outlet />
-          </div>
-        </main>
-      </div>
-    </div>
+      <div class="flex h-dvh overflow-hidden bg-bg">
+        <div class="hidden shrink-0 lg:block">
+          <app-sidebar />
+        </div>
 
-    <app-command-palette />
+        @if (mobileOpen()) {
+          <div
+            class="animate-fade fixed inset-0 z-50 bg-black/55 lg:hidden"
+            (click)="closeMobile()"
+            aria-hidden="true"
+          ></div>
+          <div
+            class="fixed inset-y-0 left-0 z-50 shadow-float lg:hidden"
+            style="animation: drawer-from-left 0.34s var(--ease-out-expo) both"
+          >
+            <app-sidebar [mobile]="true" />
+          </div>
+        }
+
+        <div class="flex min-w-0 flex-1 flex-col">
+          <app-topbar />
+          <main #scroller class="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+            @for (key of routeKey(); track key) {
+              <div class="route-enter mx-auto w-full max-w-[1600px] p-4 sm:p-6">
+                <router-outlet />
+              </div>
+            }
+          </main>
+        </div>
+      </div>
+
+      <app-command-palette />
+    }
   `,
   host: {
-    class: 'block',
-    '(document:keydown.escape)': 'layout.closeMobile()',
+    '(document:keydown.escape)': 'closeMobile()',
   },
 })
 export class AppShell {
-  protected readonly layout = inject(LayoutService);
-  protected readonly busy = computed(() => inFlight() > 0);
-
+  private readonly router = inject(Router);
+  protected readonly restored = watch(sessionRestored);
+  protected readonly signedIn = watch(session, (state) => !!state);
+  protected readonly busy = watch(inFlight, (n) => n > 0);
+  protected readonly mobileOpen = watch(mobileNavOpen);
+  private readonly path = currentPath();
+  private readonly grants = watch(access);
+  /** The route content re-enters (and replays its rise) whenever the path changes. */
+  protected readonly routeKey = computed(() => [this.path()]);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   constructor() {
+    restoreLayout();
+
+    // Renews the access token shortly before it expires, for as long as someone is signed in.
+    effect((onCleanup) => {
+      if (this.signedIn()) onCleanup(keepSessionAlive());
+    });
+
+    // Pickers pick up the customers, items and accounts other users add: every minute while
+    // the tab is visible, and on returning to it. An unchanged list costs no re-render.
+    effect((onCleanup) => {
+      if (this.signedIn()) onCleanup(keepFresh(lookups.refreshAll, 60_000));
+    });
+
+    // The guard: once storage has been read, a missing session means sign in,
+    // remembering where the user was headed so they land back there.
+    effect(() => {
+      if (this.restored() && !this.signedIn()) {
+        untracked(() => {
+          lookups.reset();
+          const here = window.location.pathname + window.location.search;
+          void this.router.navigate(['/login'], {
+            replaceUrl: true,
+            queryParams: here && here !== '/' ? { returnUrl: here } : {},
+          });
+        });
+      }
+    });
+
+    // Grants can change while a screen is open (a token refresh carries the latest ones):
+    // leave a screen the user may no longer open.
+    effect(() => {
+      this.grants();
+      const here = this.path();
+      untracked(() => {
+        if (this.signedIn() && !mayOpen(here)) void this.router.navigate(['/dashboard'], { replaceUrl: true });
+      });
+    });
+
     // Each navigation starts at the top of the page, like a full page load.
     effect(() => {
-      this.layout.url();
-      this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'instant' });
+      this.path();
+      untracked(() => {
+        this.scroller()?.nativeElement.scrollTo({ top: 0, behavior: 'instant' });
+        mobileNavOpen.set(false);
+      });
     });
+  }
+
+  protected closeMobile(): void {
+    mobileNavOpen.set(false);
   }
 }

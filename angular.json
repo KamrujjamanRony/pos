@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "pos": {
+    "pos-biopro": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -47,7 +47,13 @@
             "development": {
               "optimization": false,
               "extractLicenses": false,
-              "sourceMap": true
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/environment.development.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -56,13 +62,20 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "pos:build:production"
+              "buildTarget": "pos-biopro:build:production"
             },
             "development": {
-              "buildTarget": "pos:build:development"
+              "buildTarget": "pos-biopro:build:development"
+            },
+            "live-api": {
+              "buildTarget": "pos-biopro:build:development",
+              "proxyConfig": "proxy.live.conf.json"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

@@ -1,5 +1,5 @@
 import { Component, computed, input, signal } from '@angular/core';
-import { compact, money } from '../../core/util/format';
+import { compact, money } from '@/lib/format';
 
 /* Series slots are assigned in fixed order and never cycled; see styles.css. */
 export const SERIES = [

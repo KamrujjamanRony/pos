@@ -1,87 +1,107 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import type { Customer, NamedEntity, PartyBalanceRow } from '../../core/models';
-import { ConfirmService } from '../../core/services/confirm';
-import { ListStore } from '../../core/services/list-store';
-import { Lookups } from '../../core/services/lookups';
-import { PosApi } from '../../core/services/pos-api';
-import { PrintService } from '../../core/services/print';
-import { ToastService } from '../../core/services/toast';
-import { currency, downloadCsv, hueOf, initials, sum } from '../../core/util/format';
+import { confirm } from '@/lib/confirm';
+import { currency, downloadCsv, sum } from '@/lib/format';
+import { lookupStore, lookups } from '@/lib/lookups';
+import type { Customer, NamedEntity, PartyBalanceRow } from '@/lib/models';
+import { posApi } from '@/lib/pos-api';
+import { print } from '@/lib/print-service';
+import { currentUserName } from '@/lib/session';
+import { watch } from '@/lib/store';
+import { toast } from '@/lib/toast';
+import { ListStore } from '@/lib/use-list';
+import { UiButton, buttonClass } from '@/ui/button';
+import { UiCombobox } from '@/ui/combobox';
+import { UiFilterBar } from '@/ui/filter-bar';
+import { UiIcon } from '@/ui/icon';
+import { UiModal } from '@/ui/modal';
+import { UiField, UiPageHeader } from '@/ui/primitives';
+import { UiStat } from '@/ui/stat';
+import { UiTable, type Column } from '@/ui/table';
 import { CUSTOMER_LOOKUPS, LookupManager, type LookupResource } from '../masters/lookup-manager';
-import { UiAutofocus } from '../../shared/directives/motion';
-import { buttonClass, UiButton } from '../../shared/ui/button';
-import { UiCombobox } from '../../shared/ui/combobox';
-import { UiFilterBar } from '../../shared/ui/filter-bar';
-import { UiIcon } from '../../shared/ui/icon';
-import { UiModal } from '../../shared/ui/modal';
-import { UiField, UiPageHeader } from '../../shared/ui/primitives';
-import { UiStat } from '../../shared/ui/stat';
-import { UiTable, type Column } from '../../shared/ui/table';
 
 interface CustomerRow extends Customer {
   balance: number;
 }
 
+type Key = number | string | null;
+
+interface CustomerDraft {
+  customerName: string;
+  contactNumber: string;
+  contactPerson: string;
+  contactPersonMobileNo: string;
+  address: string;
+  areaId: Key;
+  referredId: Key;
+}
+
+const EMPTY_DRAFT: CustomerDraft = {
+  customerName: '',
+  contactNumber: '',
+  contactPerson: '',
+  contactPersonMobileNo: '',
+  address: '',
+  areaId: null,
+  referredId: null,
+};
+
+const COLUMNS: Column<CustomerRow>[] = [
+  {
+    key: 'customerName',
+    header: 'Customer',
+    value: (row) => row.customerName,
+    kind: 'strong',
+    sub: (row) => [row.contactPerson, row.areaName].filter(Boolean).join(' · '),
+  },
+  { key: 'contactNumber', header: 'Contact', value: (row) => row.contactNumber, hideOnMobile: true },
+  { key: 'referredName', header: 'Referred by', value: (row) => row.referredName ?? '—', hideOnMobile: true },
+  { key: 'balance', header: 'Balance', value: (row) => row.balance, kind: 'money', align: 'right' },
+  {
+    key: 'state',
+    header: 'State',
+    value: (row) => (row.balance > 0.5 ? 'Owes' : row.balance < -0.5 ? 'In credit' : 'Clear'),
+    kind: 'badge',
+    align: 'right',
+    tone: (row) => (row.balance > 0.5 ? 'warn' : row.balance < -0.5 ? 'info' : 'pos'),
+  },
+];
+
+/**
+ * The customer endpoint rejects an address containing a line break, reporting
+ * it as "Address is required." — so lines are joined before it is sent.
+ */
+const oneLine = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/,$/, ''))
+    .filter(Boolean)
+    .join(', ');
+
+const toId = (value: Key) => (value === null || value === '' ? null : Number(value));
+
 @Component({
   selector: 'app-customers',
-  imports: [
-    RouterLink,
-    UiPageHeader,
-    UiFilterBar,
-    UiTable,
-    UiButton,
-    UiModal,
-    UiField,
-    UiCombobox,
-    UiStat,
-    UiIcon,
-    UiAutofocus,
-    LookupManager,
-  ],
+  imports: [RouterLink, UiButton, UiCombobox, UiFilterBar, UiIcon, UiModal, UiField, UiPageHeader, UiStat, UiTable, LookupManager],
   template: `
     <div class="space-y-4">
-      <ui-page-header
-        icon="users"
-        title="Customer registration"
-        subtitle="Everyone you invoice, with what they still owe."
-      >
-        <a [class]="outlineButton" routerLink="/finance/customer-ledger">
+      <ui-page-header icon="users" title="Customer registration" subtitle="Hospitals, clinics and labs you invoice, with what they still owe.">
+        <a [class]="outlineLink" routerLink="/finance/customer-ledger">
           <ui-icon name="list" [size]="16" />
           Ledger
         </a>
-        <ui-button variant="outline" icon="layers" (pressed)="manage('areas')">
-          Master lists
-        </ui-button>
-        <ui-button variant="primary" icon="plus" (pressed)="openCreate()">New customer</ui-button>
+        <a [class]="outlineLink" routerLink="/customers/prices">
+          <ui-icon name="percent" [size]="16" />
+          Price lists
+        </a>
+        <ui-button variant="outline" icon="layers" (pressed)="openManager('areas')">Master lists</ui-button>
+        <ui-button can="create" variant="primary" icon="plus" (pressed)="openEditor(null)">New customer</ui-button>
       </ui-page-header>
 
       <div class="grid gap-4 sm:grid-cols-3">
-        <ui-stat
-          label="Customers"
-          [value]="rows().length"
-          format="integer"
-          icon="users"
-          [series]="1"
-        />
-        <ui-stat
-          label="Total receivable"
-          [value]="receivable()"
-          format="money"
-          prefix="৳"
-          icon="wallet"
-          [series]="2"
-          [upIsGood]="false"
-        />
-        <ui-stat
-          label="Carrying a balance"
-          [value]="withBalance()"
-          format="integer"
-          icon="alert"
-          [series]="4"
-          [upIsGood]="false"
-        />
+        <ui-stat label="Customers" [value]="rows().length" format="integer" icon="users" [series]="1" />
+        <ui-stat label="Total receivable" [value]="receivable()" prefix="৳" icon="wallet" [series]="2" [upIsGood]="false" />
+        <ui-stat label="Carrying a balance" [value]="withBalance()" format="integer" icon="alert" [series]="4" [upIsGood]="false" />
       </div>
 
       <ui-filter-bar
@@ -90,20 +110,13 @@ interface CustomerRow extends Customer {
         placeholder="Name, contact number, address…"
         (refresh)="reload()"
         (exported)="exportCsv()"
-        (printed)="printPdf()"
+        (printed)="printReport()"
       >
         <div class="w-44">
-          <label class="mb-1.5 block text-[12px] font-medium text-muted" for="cust-area"
-            >Area</label
-          >
-          <select
-            id="cust-area"
-            class="ctl"
-            [value]="areaFilter()"
-            (change)="areaFilter.set($any($event.target).value)"
-          >
+          <label class="mb-1.5 block text-[12px] font-medium text-muted" for="cust-area">Area</label>
+          <select id="cust-area" class="ctl" [value]="areaFilter()" (change)="areaFilter.set($any($event.target).value)">
             <option value="">All areas</option>
-            @for (area of lookups.areas(); track area.id) {
+            @for (area of state().areas; track area.id) {
               <option [value]="area.id">{{ area.name }}</option>
             }
           </select>
@@ -114,206 +127,138 @@ interface CustomerRow extends Customer {
         [rows]="filtered()"
         [columns]="columns"
         [loading]="store.loading()"
-        [actions]="rowActions"
-        [pageSize]="12"
+        [error]="store.error()"
         emptyTitle="No customers match"
         emptyMessage="Adjust the search, or register the first customer."
+        [actions]="actions"
+      />
+      <ng-template #actions let-row>
+        <div class="flex justify-end gap-1">
+          <a [class]="iconLink" routerLink="/customers/prices" [queryParams]="{ customerId: row.id }" aria-label="Price list" title="Price list">
+            <ui-icon name="percent" [size]="16" />
+          </a>
+          <a [class]="iconLink" routerLink="/finance/customer-ledger" [queryParams]="{ partyId: row.id }" aria-label="Open ledger" title="Ledger">
+            <ui-icon name="list" [size]="16" />
+          </a>
+          <ui-button can="edit" variant="ghost" size="icon" icon="edit" ariaLabel="Edit customer" (pressed)="openEditor(row)" />
+          <ui-button can="delete" variant="ghost" size="icon" icon="trash" ariaLabel="Delete customer" (pressed)="remove(row)" />
+        </div>
+      </ng-template>
+
+      <ui-modal
+        [(open)]="editorOpen"
+        size="lg"
+        [heading]="editing() ? 'Edit customer' : 'Register customer'"
+        subheading="Areas and referral sources drive the sales reports."
+      >
+        <div class="grid gap-4 sm:grid-cols-2">
+          <ui-field label="Customer name" for="c-name" [required]="true">
+            <input id="c-name" data-autofocus type="text" class="ctl" [value]="draft().customerName" (input)="set('customerName', $any($event.target).value)" />
+          </ui-field>
+          <ui-field label="Contact number" for="c-contact" [required]="true">
+            <input id="c-contact" type="tel" class="ctl" [value]="draft().contactNumber" (input)="set('contactNumber', $any($event.target).value)" />
+          </ui-field>
+          <ui-field label="Contact person" for="c-person">
+            <input id="c-person" type="text" class="ctl" [value]="draft().contactPerson" (input)="set('contactPerson', $any($event.target).value)" />
+          </ui-field>
+          <ui-field label="Contact person mobile" for="c-person-mobile">
+            <input
+              id="c-person-mobile"
+              type="tel"
+              class="ctl"
+              [value]="draft().contactPersonMobileNo"
+              (input)="set('contactPersonMobileNo', $any($event.target).value)"
+            />
+          </ui-field>
+          <ui-field label="Area" for="c-area">
+            <div class="flex gap-2">
+              <div class="min-w-0 flex-1">
+                <ui-combobox
+                  inputId="c-area"
+                  [options]="state().areas"
+                  [labelOf]="nameOf"
+                  [keyOf]="idOf"
+                  [value]="draft().areaId"
+                  (valueChange)="set('areaId', $event)"
+                  placeholder="Delivery zone"
+                />
+              </div>
+              <ui-button variant="outline" icon="plus" ariaLabel="Add or edit areas" (pressed)="openManager('areas')">Add</ui-button>
+            </div>
+          </ui-field>
+          <ui-field label="Referred by" for="c-referred">
+            <div class="flex gap-2">
+              <div class="min-w-0 flex-1">
+                <ui-combobox
+                  inputId="c-referred"
+                  [options]="state().referrals"
+                  [labelOf]="nameOf"
+                  [keyOf]="idOf"
+                  [value]="draft().referredId"
+                  (valueChange)="set('referredId', $event)"
+                  placeholder="How did they find us?"
+                />
+              </div>
+              <ui-button variant="outline" icon="plus" ariaLabel="Add or edit referral sources" (pressed)="openManager('referrals')">
+                Add
+              </ui-button>
+            </div>
+          </ui-field>
+          <ui-field
+            label="Address"
+            for="c-address"
+            class="sm:col-span-2"
+            [required]="true"
+            hint="Separate lines are saved as one line, joined with commas."
+          >
+            <textarea
+              id="c-address"
+              class="ctl"
+              rows="2"
+              required
+              [value]="draft().address"
+              (input)="set('address', $any($event.target).value)"
+            ></textarea>
+          </ui-field>
+        </div>
+        <div modal-footer class="contents">
+          <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
+          <!-- The API requires all three; it reports only one missing field at a time. -->
+          <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!canSave()" (pressed)="save()">
+            {{ editing() ? 'Save customer' : 'Register customer' }}
+          </ui-button>
+        </div>
+      </ui-modal>
+
+      <app-lookup-manager
+        [(open)]="managerOpen"
+        [initial]="managerResource()"
+        [resources]="customerLookups"
+        subheading="Area and referral source — shared by every customer."
+        (created)="onCreated($event.resource, $event.entity)"
       />
     </div>
-
-    <ng-template #rowActions let-row>
-      <div class="flex justify-end gap-1">
-        <a
-          [class]="iconButton"
-          [routerLink]="['/finance/customer-ledger']"
-          [queryParams]="{ partyId: row.id }"
-          aria-label="Open ledger"
-        >
-          <ui-icon name="list" [size]="16" />
-        </a>
-        <ui-button
-          variant="ghost"
-          size="icon"
-          icon="edit"
-          ariaLabel="Edit customer"
-          (pressed)="openEdit(row)"
-        />
-        <ui-button
-          variant="ghost"
-          size="icon"
-          icon="trash"
-          ariaLabel="Delete customer"
-          (pressed)="remove(row)"
-        />
-      </div>
-    </ng-template>
-
-    <ui-modal
-      [(open)]="editorOpen"
-      size="lg"
-      [heading]="editing() ? 'Edit customer' : 'Register customer'"
-      subheading="Areas and referral sources drive the sales reports."
-    >
-      <div class="grid gap-4 sm:grid-cols-2">
-        <ui-field label="Customer name" for="c-name" [required]="true">
-          <input
-            id="c-name"
-            uiAutofocus
-            type="text"
-            class="ctl"
-            [value]="customerName()"
-            (input)="customerName.set($any($event.target).value)"
-          />
-        </ui-field>
-        <ui-field label="Contact number" for="c-contact">
-          <input
-            id="c-contact"
-            type="tel"
-            class="ctl"
-            [value]="contactNumber()"
-            (input)="contactNumber.set($any($event.target).value)"
-          />
-        </ui-field>
-        <ui-field label="Contact person" for="c-person">
-          <input
-            id="c-person"
-            type="text"
-            class="ctl"
-            [value]="contactPerson()"
-            (input)="contactPerson.set($any($event.target).value)"
-          />
-        </ui-field>
-        <ui-field label="Contact person mobile" for="c-person-mobile">
-          <input
-            id="c-person-mobile"
-            type="tel"
-            class="ctl"
-            [value]="contactPersonMobileNo()"
-            (input)="contactPersonMobileNo.set($any($event.target).value)"
-          />
-        </ui-field>
-        <ui-field label="Area">
-          <div class="flex gap-2">
-            <div class="min-w-0 flex-1">
-              <ui-combobox
-                [options]="lookups.areas()"
-                [labelOf]="nameOf"
-                [keyOf]="idOf"
-                [(value)]="areaId"
-                placeholder="Delivery zone"
-              />
-            </div>
-            <ui-button
-              variant="outline"
-              icon="plus"
-              ariaLabel="Add or edit areas"
-              (pressed)="manage('areas')"
-            >
-              Add
-            </ui-button>
-          </div>
-        </ui-field>
-        <ui-field label="Referred by">
-          <div class="flex gap-2">
-            <div class="min-w-0 flex-1">
-              <ui-combobox
-                [options]="lookups.referrals()"
-                [labelOf]="nameOf"
-                [keyOf]="idOf"
-                [(value)]="referredId"
-                placeholder="How did they find us?"
-              />
-            </div>
-            <ui-button
-              variant="outline"
-              icon="plus"
-              ariaLabel="Add or edit referral sources"
-              (pressed)="manage('referrals')"
-            >
-              Add
-            </ui-button>
-          </div>
-        </ui-field>
-        <ui-field label="Address" for="c-address" class="sm:col-span-2">
-          <textarea
-            id="c-address"
-            class="ctl"
-            rows="2"
-            [value]="address()"
-            (input)="address.set($any($event.target).value)"
-          ></textarea>
-        </ui-field>
-      </div>
-
-      <div modal-footer class="flex gap-2">
-        <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
-        <ui-button
-          variant="primary"
-          icon="save"
-          [loading]="saving()"
-          [disabled]="!customerName().trim()"
-          (pressed)="save()"
-        >
-          {{ editing() ? 'Save customer' : 'Register customer' }}
-        </ui-button>
-      </div>
-    </ui-modal>
-
-    <app-lookup-manager
-      [(open)]="managerOpen"
-      [(resource)]="managerResource"
-      [resources]="customerLookups"
-      subheading="Area and referral source — shared by every customer."
-      (created)="onLookupCreated($event)"
-    />
   `,
-  host: { class: 'block' },
 })
 export class CustomersPage {
-  private readonly api = inject(PosApi);
-  private readonly toast = inject(ToastService);
-  private readonly confirm = inject(ConfirmService);
-  protected readonly lookups = inject(Lookups);
-  private readonly print = inject(PrintService);
-
-  protected readonly outlineButton = buttonClass('outline', 'md');
-  protected readonly iconButton = buttonClass('ghost', 'icon');
-  protected readonly nameOf = (row: { name: string }) => row.name;
+  protected readonly columns = COLUMNS;
+  protected readonly customerLookups = CUSTOMER_LOOKUPS;
+  protected readonly outlineLink = buttonClass('outline', 'md');
+  protected readonly iconLink = buttonClass('ghost', 'icon');
   protected readonly idOf = (row: { id: number }) => row.id;
+  protected readonly nameOf = (row: NamedEntity) => row.name;
 
+  protected readonly state = watch(lookupStore);
+  protected readonly store = new ListStore<Customer>(() => posApi.customers.search({}));
+  private readonly balances = signal<PartyBalanceRow[]>([]);
   protected readonly search = signal('');
   protected readonly areaFilter = signal('');
   protected readonly editorOpen = signal(false);
   protected readonly saving = signal(false);
   protected readonly editing = signal<Customer | null>(null);
-
-  protected readonly customerName = signal('');
-  protected readonly contactNumber = signal('');
-  protected readonly contactPerson = signal('');
-  protected readonly contactPersonMobileNo = signal('');
-  protected readonly address = signal('');
-  protected readonly areaId = signal<number | string | null>(null);
-  protected readonly referredId = signal<number | string | null>(null);
-
-  protected readonly customerLookups = CUSTOMER_LOOKUPS;
+  protected readonly draft = signal<CustomerDraft>(EMPTY_DRAFT);
   protected readonly managerOpen = signal(false);
   protected readonly managerResource = signal<LookupResource>('areas');
-
-  /** Opens the passcode-protected editor for areas and referral sources. */
-  protected manage(resource: LookupResource): void {
-    this.managerResource.set(resource);
-    this.managerOpen.set(true);
-  }
-
-  /** A value added from the editor is selected straight away in the open form. */
-  protected onLookupCreated(event: { resource: LookupResource; entity: NamedEntity }): void {
-    if (event.resource === 'areas') this.areaId.set(event.entity.id);
-    if (event.resource === 'referrals') this.referredId.set(event.entity.id);
-  }
-
-  private readonly balances = signal<PartyBalanceRow[]>([]);
-
-  protected readonly store = new ListStore<Customer>(() => this.api.customers.search({}));
 
   protected readonly rows = computed<CustomerRow[]>(() =>
     this.store.rows().map((customer) => ({
@@ -321,145 +266,117 @@ export class CustomersPage {
       balance: this.balances().find((row) => row.partyId === customer.id)?.balance ?? 0,
     })),
   );
-
-  protected readonly columns: Column<CustomerRow>[] = [
-    {
-      key: 'customerName',
-      header: 'Customer',
-      value: (row) => row.customerName,
-      kind: 'strong',
-      sub: (row) => [row.contactPerson, row.areaName].filter(Boolean).join(' · '),
-    },
-    {
-      key: 'contactNumber',
-      header: 'Contact',
-      value: (row) => row.contactNumber,
-      hideOnMobile: true,
-    },
-    {
-      key: 'referredName',
-      header: 'Referred by',
-      value: (row) => row.referredName ?? '—',
-      hideOnMobile: true,
-    },
-    {
-      key: 'balance',
-      header: 'Balance',
-      value: (row) => row.balance,
-      kind: 'money',
-      align: 'right',
-    },
-    {
-      key: 'state',
-      header: 'State',
-      value: (row) => (row.balance > 0.5 ? 'Owes' : row.balance < -0.5 ? 'In credit' : 'Clear'),
-      kind: 'badge',
-      align: 'right',
-      tone: (row) => (row.balance > 0.5 ? 'warn' : row.balance < -0.5 ? 'info' : 'pos'),
-    },
-  ];
-
   protected readonly filtered = computed(() => {
     const needle = this.search().toLowerCase();
+    const areaFilter = this.areaFilter();
     return this.rows().filter((row) => {
-      const inArea = !this.areaFilter() || String(row.areaId) === this.areaFilter();
+      const inArea = !areaFilter || String(row.areaId) === areaFilter;
       const hit =
-        !needle ||
-        `${row.customerName} ${row.contactNumber} ${row.address} ${row.contactPerson}`
-          .toLowerCase()
-          .includes(needle);
+        !needle || `${row.customerName} ${row.contactNumber} ${row.address} ${row.contactPerson}`.toLowerCase().includes(needle);
       return inArea && hit;
     });
   });
-
   protected readonly receivable = computed(() =>
     sum(
       this.rows().filter((row) => row.balance > 0),
       (row) => row.balance,
     ),
   );
-  protected readonly withBalance = computed(
-    () => this.rows().filter((row) => row.balance > 0.5).length,
-  );
-
-  protected readonly avatar = initials;
-  protected readonly hue = hueOf;
+  protected readonly withBalance = computed(() => this.rows().filter((row) => row.balance > 0.5).length);
+  protected readonly canSave = computed(() => {
+    const draft = this.draft();
+    return !!draft.customerName.trim() && !!draft.contactNumber.trim() && !!oneLine(draft.address);
+  });
 
   constructor() {
-    void this.lookups.ensure();
+    void lookups.ensure();
     void this.reload();
   }
 
+  /** Both reads start together, so a background poll covers the balances as well. */
   protected async reload(): Promise<void> {
-    await this.store.load();
-    this.balances.set(await firstValueFrom(this.api.customerBalances()));
+    const [, balance] = await Promise.allSettled([this.store.load(), posApi.customerBalances()]);
+    // A failure is surfaced by the transport.
+    if (balance.status === 'fulfilled') this.balances.set(balance.value);
   }
 
-  protected openCreate(): void {
-    this.editing.set(null);
-    this.customerName.set('');
-    this.contactNumber.set('');
-    this.contactPerson.set('');
-    this.contactPersonMobileNo.set('');
-    this.address.set('');
-    this.areaId.set(null);
-    this.referredId.set(null);
-    this.editorOpen.set(true);
+  protected set<K extends keyof CustomerDraft>(key: K, value: CustomerDraft[K]): void {
+    this.draft.update((current) => ({ ...current, [key]: value }));
   }
 
-  protected openEdit(row: Customer): void {
+  protected openManager(resource: LookupResource): void {
+    this.managerResource.set(resource);
+    this.managerOpen.set(true);
+  }
+
+  protected onCreated(resource: LookupResource, entity: NamedEntity): void {
+    if (resource === 'areas') this.set('areaId', entity.id);
+    if (resource === 'referrals') this.set('referredId', entity.id);
+  }
+
+  protected openEditor(row: Customer | null): void {
     this.editing.set(row);
-    this.customerName.set(row.customerName);
-    this.contactNumber.set(row.contactNumber ?? '');
-    this.contactPerson.set(row.contactPerson ?? '');
-    this.contactPersonMobileNo.set(row.contactPersonMobileNo ?? '');
-    this.address.set(row.address ?? '');
-    this.areaId.set(row.areaId);
-    this.referredId.set(row.referredId);
+    this.draft.set(
+      row
+        ? {
+            customerName: row.customerName,
+            contactNumber: row.contactNumber ?? '',
+            contactPerson: row.contactPerson ?? '',
+            contactPersonMobileNo: row.contactPersonMobileNo ?? '',
+            address: row.address ?? '',
+            areaId: row.areaId,
+            referredId: row.referredId,
+          }
+        : EMPTY_DRAFT,
+    );
     this.editorOpen.set(true);
   }
 
   protected async save(): Promise<void> {
     this.saving.set(true);
+    const draft = this.draft();
     const payload: Partial<Customer> = {
-      customerName: this.customerName().trim(),
-      contactNumber: this.contactNumber(),
-      contactPerson: this.contactPerson(),
-      contactPersonMobileNo: this.contactPersonMobileNo(),
-      address: this.address(),
-      areaId: this.areaId() === null ? null : Number(this.areaId()),
-      referredId: this.referredId() === null ? null : Number(this.referredId()),
-      postBy: 'Aman',
+      customerName: draft.customerName.trim(),
+      contactNumber: draft.contactNumber,
+      contactPerson: draft.contactPerson,
+      contactPersonMobileNo: draft.contactPersonMobileNo,
+      address: oneLine(draft.address),
+      areaId: toId(draft.areaId),
+      referredId: toId(draft.referredId),
+      postBy: currentUserName(),
     };
+    const editing = this.editing();
     try {
-      const current = this.editing();
-      if (current) {
-        await firstValueFrom(this.api.customers.update(current.id, payload));
-        this.toast.success('Customer saved', `${payload.customerName} was updated.`);
+      if (editing) {
+        await posApi.customers.update(editing.id, payload);
+        toast.success('Customer saved', `${payload.customerName} was updated.`);
       } else {
-        await firstValueFrom(this.api.customers.create(payload));
-        this.toast.success('Customer registered', `${payload.customerName} can now be invoiced.`);
+        await posApi.customers.create(payload);
+        toast.success('Customer registered', `${payload.customerName} can now be invoiced.`);
       }
       this.editorOpen.set(false);
       await this.reload();
-      void this.lookups.refresh('customers');
+      void lookups.refresh('customers');
     } catch {
-      /* surfaced by the error interceptor */
+      /* surfaced by the transport */
     } finally {
       this.saving.set(false);
     }
   }
 
   protected async remove(row: Customer): Promise<void> {
-    if (!(await this.confirm.askDelete(`customer “${row.customerName}”`))) return;
-    await firstValueFrom(this.api.customers.remove(row.id));
-    this.store.removeWhere((candidate) => candidate.id === row.id);
-    this.toast.success('Customer deleted', `${row.customerName} was removed.`);
-    void this.lookups.refresh('customers');
+    if (!(await confirm.askDelete(`customer “${row.customerName}”`))) return;
+    try {
+      await posApi.customers.remove(row.id);
+      this.store.removeWhere((candidate) => candidate.id === row.id);
+      toast.success('Customer deleted', `${row.customerName} was removed.`);
+      void lookups.refresh('customers');
+    } catch {
+      /* surfaced by the transport */
+    }
   }
 
-  /** One row shape, shared by the CSV export and the printed report. */
-  private reportRows(): Record<string, unknown>[] {
+  private reportRows() {
     return this.filtered().map((row) => ({
       Customer: row.customerName,
       Contact: row.contactNumber,
@@ -475,32 +392,29 @@ export class CustomersPage {
     downloadCsv('customers', this.reportRows());
   }
 
-  protected printPdf(): void {
-    const rows = this.filtered();
-    const area = this.lookups.areas().find((a) => String(a.id) === this.areaFilter());
-    this.print.report({
+  protected printReport(): void {
+    const filtered = this.filtered();
+    print.report({
       title: 'Customers',
-      subtitle: `${rows.length} of ${this.rows().length} registered`,
+      subtitle: `${filtered.length} of ${this.rows().length} registered`,
       filename: 'customers',
       landscape: true,
       filters: [
-        { label: 'Area', value: area?.name ?? 'All areas' },
+        { label: 'Area', value: this.state().areas.find((a) => String(a.id) === this.areaFilter())?.name ?? 'All areas' },
         { label: 'Search', value: this.search() || 'All records' },
       ],
       summary: [
-        { label: 'Customers', value: String(rows.length) },
+        { label: 'Customers', value: String(filtered.length) },
         { label: 'Total receivable', value: currency(this.receivable()) },
         { label: 'Carrying a balance', value: String(this.withBalance()) },
       ],
       sections: [
         {
           rows: this.reportRows(),
-          totals: { Balance: sum(rows, (row) => row.balance ?? 0) },
+          totals: { Balance: sum(filtered, (row) => row.balance ?? 0) },
           emptyMessage: 'No customers match this search.',
         },
       ],
     });
   }
-
-  protected readonly currency = currency;
 }

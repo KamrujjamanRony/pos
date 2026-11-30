@@ -1,42 +1,23 @@
-import {
-  Component,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  effect,
-  inject,
-  signal,
-  untracked,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, computed, effect, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import type { DiscountType, Item, PaymentMode, SalesDetail, SalesEntry } from '../../core/models';
-import { Lookups } from '../../core/services/lookups';
-import { PosApi } from '../../core/services/pos-api';
-import { PrintService } from '../../core/services/print';
-import { ToastService } from '../../core/services/toast';
-import {
-  amountInWords,
-  clamp,
-  currency,
-  hueOf,
-  initials,
-  money,
-  prettyDate,
-  round2,
-  today,
-} from '../../core/util/format';
+import { customerPrices, priceFor } from '@/lib/customer-prices';
+import { amountInWords, clamp, currency, hueOf, initials, money, prettyDate, round2, today } from '@/lib/format';
+import { lookupStore, lookups } from '@/lib/lookups';
+import type { Customer, DiscountType, Employee, Item, NamedEntity, PaymentMode, SalesEntry } from '@/lib/models';
+import { posApi } from '@/lib/pos-api';
+import { print } from '@/lib/print-service';
+import { currentUserName } from '@/lib/session';
+import { watch } from '@/lib/store';
+import { toast } from '@/lib/toast';
+import { UiButton, buttonClass } from '@/ui/button';
+import { UiCombobox } from '@/ui/combobox';
+import { UiCount } from '@/ui/count';
+import { UiIcon } from '@/ui/icon';
+import { UiNumberInput, cleanNumber, parseNumber } from '@/ui/number-input';
+import { UiBadge, UiEmpty, UiSkeleton } from '@/ui/primitives';
 import { UiAutofocus, UiRipple } from '../../shared/directives/motion';
-import { buttonClass } from '../../shared/ui/button';
-import { UiButton } from '../../shared/ui/button';
-import { UiCombobox } from '../../shared/ui/combobox';
-import { UiCount } from '../../shared/ui/count';
-import { UiIcon } from '../../shared/ui/icon';
-import { UiBadge, UiEmpty, UiSkeleton } from '../../shared/ui/primitives';
 
-interface CartLine extends SalesDetail {
+interface CartLine {
   key: string;
   itemId: number;
   itemName: string;
@@ -46,24 +27,21 @@ interface CartLine extends SalesDetail {
   serialNo: string;
 }
 
+type Key = number | string | null;
+
+const LABEL = 'mb-1 block text-[11.5px] font-medium text-muted';
+
+function swatch(name: string): string {
+  return `linear-gradient(135deg, oklch(0.62 0.16 ${hueOf(name)}), oklch(0.52 0.19 ${(hueOf(name) + 40) % 360}))`;
+}
+
+const toId = (value: Key) => (value === null || value === '' ? null : Number(value));
+
 @Component({
   selector: 'app-pos-terminal',
-  imports: [
-    RouterLink,
-    UiIcon,
-    UiButton,
-    UiBadge,
-    UiCombobox,
-    UiCount,
-    UiEmpty,
-    UiSkeleton,
-    UiRipple,
-    UiAutofocus,
-  ],
+  imports: [RouterLink, UiButton, UiCombobox, UiCount, UiIcon, UiNumberInput, UiBadge, UiEmpty, UiSkeleton, UiAutofocus, UiRipple],
   template: `
-    <div
-      class="xl:grid xl:h-[calc(100dvh-7rem)] xl:min-h-144 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-4"
-    >
+    <div class="xl:grid xl:h-[calc(100dvh-7rem)] xl:min-h-144 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-4">
       <!-- Catalogue. Below xl it grows with the page and the cart lives in a sheet. -->
       <section class="surface-card flex flex-col xl:min-h-0 xl:overflow-hidden">
         <header
@@ -81,40 +59,16 @@ interface CartLine extends SalesDetail {
               placeholder="Scan a code or search the catalogue…"
               [value]="search()"
               (input)="search.set($any($event.target).value)"
-              (keydown.enter)="addFirstMatch()"
+              (keydown.enter)="addFirst()"
               aria-label="Search catalogue"
             />
           </div>
-          <div
-            class="flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain scrollbar-none"
-            role="group"
-            aria-label="Filter by category"
-          >
-            <button
-              type="button"
-              class="shrink-0 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition"
-              [class]="
-                category() === null
-                  ? 'bg-brand text-white shadow-soft'
-                  : 'bg-surface-2 text-muted hover:text-ink'
-              "
-              [attr.aria-pressed]="category() === null"
-              (click)="category.set(null)"
-            >
+          <div class="flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain" role="group" aria-label="Filter by category">
+            <button type="button" [class]="chip(category() === null)" [attr.aria-pressed]="category() === null" (click)="category.set(null)">
               All
             </button>
-            @for (c of lookups.categories(); track c.id) {
-              <button
-                type="button"
-                class="shrink-0 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition"
-                [class]="
-                  category() === c.id
-                    ? 'bg-brand text-white shadow-soft'
-                    : 'bg-surface-2 text-muted hover:text-ink'
-                "
-                [attr.aria-pressed]="category() === c.id"
-                (click)="category.set(c.id)"
-              >
+            @for (c of state().categories; track c.id) {
+              <button type="button" [class]="chip(category() === c.id)" [attr.aria-pressed]="category() === c.id" (click)="category.set(c.id)">
                 {{ c.name }}
               </button>
             }
@@ -122,61 +76,53 @@ interface CartLine extends SalesDetail {
         </header>
 
         <div class="p-2.5 sm:p-3.5 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-          @if (!lookups.ready()) {
-            <div
-              class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4"
-            >
-              @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+          @if (!state().ready) {
+            <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4">
+              @for (n of skeletons; track n) {
                 <ui-skeleton [count]="1" [height]="96" />
               }
             </div>
           } @else if (visibleItems().length) {
-            <div
-              class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4"
-            >
+            <div class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4">
               @for (item of visibleItems(); track item.id; let i = $index) {
+                @let count = countOf(item.id);
+                @let agreed = prices().get(item.id);
                 <button
                   type="button"
                   uiRipple
-                  class="stagger group surface-card flex min-w-0 flex-col items-start gap-2 p-2.5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/45 hover:shadow-card sm:p-3"
-                  [style]="'--i:' + i"
+                  class="stagger group surface-card relative flex min-w-0 flex-col items-start gap-2 overflow-hidden p-2.5 text-left transition-[box-shadow,border-color,transform] duration-200 hover:border-brand/45 hover:shadow-card active:scale-[0.98] sm:p-3"
+                  [style.--i]="i < 30 ? i : 30"
                   (click)="addToCart(item)"
                 >
                   <div class="flex w-full items-start gap-2 sm:gap-2.5">
                     <span
                       class="grid size-8 shrink-0 place-items-center rounded-lg text-[11px] font-semibold text-white transition-transform duration-200 group-hover:scale-105 sm:size-10 sm:rounded-xl sm:text-[12px]"
                       [style.background]="swatch(item.name)"
+                      >{{ initials(item.name) }}</span
                     >
-                      {{ short(item.name) }}
-                    </span>
                     <span class="min-w-0 flex-1">
-                      <span
-                        class="block truncate text-[13px] font-medium text-ink sm:text-[13.5px]"
-                      >
-                        {{ item.name }}
-                      </span>
-                      <span class="block truncate text-[11.5px] text-faint">
-                        {{ item.code }} · {{ item.categoryName }}
-                      </span>
+                      <span class="block truncate text-[13px] font-medium text-ink sm:text-[13.5px]">{{ item.name }}</span>
+                      <span class="block truncate text-[11.5px] text-faint">{{ item.code }} · {{ item.categoryName }}</span>
                     </span>
                   </div>
                   <div class="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <span class="num text-[14px] font-semibold text-ink sm:text-[15px]">
-                      {{ currency(item.salesPrice) }}
+                      {{ currency(agreed?.salesPrice ?? item.salesPrice) }}
+                      @if (agreed && agreed.salesPrice !== item.salesPrice) {
+                        <span class="ml-1.5 text-[11.5px] font-normal text-faint line-through">{{ money(item.salesPrice) }}</span>
+                      }
                     </span>
-                    @if (countOf(item.id); as count) {
+                    @if (count > 0) {
                       <ui-badge tone="brand">{{ count }} in cart</ui-badge>
+                    } @else if (agreed) {
+                      <ui-badge tone="info">Agreed rate</ui-badge>
                     }
                   </div>
                 </button>
               }
             </div>
           } @else {
-            <ui-empty
-              title="Nothing matches that search"
-              message="Try a different code, name or category."
-              icon="search"
-            />
+            <ui-empty title="Nothing matches that search" message="Try a different code, name or category." icon="search" />
           }
         </div>
       </section>
@@ -196,10 +142,7 @@ interface CartLine extends SalesDetail {
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-[14px] font-semibold">Review &amp; pay</span>
-            <span class="block truncate text-[12px]">
-              {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }} ·
-              {{ totalQuantity() }} units
-            </span>
+            <span class="block truncate text-[12px]">{{ linesLabel() }}</span>
           </span>
           <span class="num shrink-0 text-[16px] font-semibold">{{ currency(net()) }}</span>
           <ui-icon name="chevronUp" [size]="16" class="shrink-0" />
@@ -207,52 +150,33 @@ interface CartLine extends SalesDetail {
       </div>
 
       @if (cartOpen()) {
-        <div
-          class="animate-fade fixed inset-0 z-65 bg-black/50 backdrop-blur-sm xl:hidden"
-          aria-hidden="true"
-          (click)="closeCart()"
-        ></div>
+        <div class="animate-fade fixed inset-0 z-65 bg-black/55 xl:hidden" aria-hidden="true" (click)="closeCart()"></div>
       }
 
-      <!-- Cart: a bottom sheet on phones, a floating panel on tablets, a column on desktop.
-           Visibility transitions only on close, so the sheet is focusable the moment it opens. -->
+      <!-- Cart: a bottom sheet on phones, a floating panel on tablets, a column on desktop. -->
       <div
         id="pos-cart"
-        class="surface-card fixed inset-x-0 bottom-0 z-70 flex max-h-[92dvh] flex-col overflow-hidden rounded-b-none duration-300 ease-out-expo sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:max-h-none sm:w-104 sm:rounded-b-xl2 xl:visible xl:static xl:z-auto xl:min-h-0 xl:w-auto xl:translate-x-0 xl:translate-y-0 xl:transition-none"
         [class]="
-          cartOpen()
+          'surface-card fixed inset-x-0 bottom-0 z-70 flex max-h-[92dvh] flex-col overflow-hidden rounded-b-none duration-300 ease-out-expo sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:max-h-none sm:w-104 sm:rounded-b-xl2 xl:visible xl:static xl:z-auto xl:min-h-0 xl:w-auto xl:translate-x-0 xl:translate-y-0 xl:transition-none ' +
+          (cartOpen()
             ? 'visible transition-[translate]'
-            : 'invisible translate-y-full transition-[translate,visibility] sm:translate-x-[calc(100%+2rem)] sm:translate-y-0'
+            : 'invisible translate-y-full transition-[translate,visibility] sm:translate-x-[calc(100%+2rem)] sm:translate-y-0')
         "
         [attr.role]="cartOpen() ? 'dialog' : 'region'"
         [attr.aria-modal]="cartOpen() || null"
         aria-labelledby="pos-cart-title"
       >
         <header class="relative flex items-center gap-3 border-b border-line p-3.5 pt-5 sm:pt-3.5">
-          <span
-            class="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-line sm:hidden"
-            aria-hidden="true"
-          ></span>
-          <span
-            class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text"
-          >
+          <span class="absolute top-2 left-1/2 h-1 w-10 -translate-x-1/2 rounded-full bg-line sm:hidden" aria-hidden="true"></span>
+          <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-text">
             <ui-icon name="cart" [size]="18" />
           </span>
           <div class="min-w-0 flex-1">
             <p id="pos-cart-title" class="text-[14px] font-semibold text-ink">Current sale</p>
-            <p class="text-[12px] text-muted">
-              {{ lines().length }} {{ lines().length === 1 ? 'line' : 'lines' }} ·
-              {{ totalQuantity() }} units
-            </p>
+            <p class="text-[12px] text-muted">{{ linesLabel() }}</p>
           </div>
-          @if (lines().length) {
-            <ui-button
-              variant="ghost"
-              size="icon"
-              icon="trash"
-              ariaLabel="Clear cart"
-              (pressed)="clear()"
-            />
+          @if (lines().length > 0) {
+            <ui-button variant="ghost" size="icon" icon="trash" ariaLabel="Clear cart" (pressed)="clear()" />
           }
           <button
             #cartClose
@@ -270,25 +194,20 @@ interface CartLine extends SalesDetail {
           <div class="px-3.5 py-3 xl:min-h-40 xl:flex-1 xl:overflow-y-auto">
             @if (lines().length) {
               <ul class="space-y-2">
-                @for (line of lines(); track line.key; let i = $index) {
-                  <li
-                    class="rounded-xl border border-line bg-surface-2/60 p-2.5"
-                    style="animation: pop 0.3s var(--ease-spring) both"
-                  >
+                @for (line of lines(); track line.key) {
+                  <li class="rounded-xl border border-line bg-surface-2/60 p-2.5" style="animation: pop 0.3s var(--ease-spring) both">
                     <div class="flex items-start gap-2">
                       <div class="min-w-0 flex-1">
-                        <p class="truncate text-[13px] font-medium text-ink">
-                          {{ line.itemName }}
-                        </p>
+                        <p class="truncate text-[13px] font-medium text-ink">{{ line.itemName }}</p>
                         <p class="num text-[11.5px] text-faint">
-                          {{ currency(line.salesPrice) }} each
+                          {{ currency(line.salesPrice) }} each{{ prices().has(line.itemId) ? ' · agreed rate' : '' }}
                         </p>
                       </div>
                       <button
                         type="button"
                         class="grid size-8 shrink-0 place-items-center rounded-lg text-faint transition hover:bg-neg-soft hover:text-neg xl:size-6"
                         [attr.aria-label]="'Remove ' + line.itemName"
-                        (click)="removeLine(line.key)"
+                        (click)="setQuantity(line.key, 0)"
                       >
                         <ui-icon name="close" [size]="13" />
                       </button>
@@ -300,52 +219,47 @@ interface CartLine extends SalesDetail {
                           type="button"
                           class="grid size-9 place-items-center rounded-l-lg text-muted transition hover:bg-surface-2 hover:text-ink xl:size-7"
                           [attr.aria-label]="'Decrease ' + line.itemName"
-                          (click)="step(line.key, -1)"
+                          (click)="setQuantity(line.key, line.quantity - 1)"
                         >
                           <ui-icon name="minus" [size]="13" />
                         </button>
                         <input
-                          type="number"
+                          type="text"
                           inputmode="numeric"
+                          autocomplete="off"
                           class="num w-12 self-stretch border-x border-line bg-transparent text-center text-[13px] outline-none xl:w-11"
                           [value]="line.quantity"
                           [attr.aria-label]="line.itemName + ' quantity'"
-                          (change)="setQuantity(line.key, $any($event.target).value)"
+                          (input)="cleanQuantity($event)"
+                          (blur)="commitQuantity(line.key, $event)"
+                          (keydown.enter)="commitQuantity(line.key, $event)"
                         />
                         <button
                           type="button"
                           class="grid size-9 place-items-center rounded-r-lg text-muted transition hover:bg-surface-2 hover:text-ink xl:size-7"
                           [attr.aria-label]="'Increase ' + line.itemName"
-                          (click)="step(line.key, 1)"
+                          (click)="setQuantity(line.key, line.quantity + 1)"
                         >
                           <ui-icon name="plus" [size]="13" />
                         </button>
                       </div>
-                      <span class="num text-[13.5px] font-semibold text-ink">
-                        {{ money(line.salesPrice * line.quantity) }}
-                      </span>
+                      <span class="num text-[13.5px] font-semibold text-ink">{{ money(line.salesPrice * line.quantity) }}</span>
                     </div>
                   </li>
                 }
               </ul>
             } @else {
-              <ui-empty
-                title="The cart is empty"
-                message="Pick an item from the catalogue, or scan a barcode into the search box."
-                icon="cart"
-              />
+              <ui-empty title="The cart is empty" message="Pick an item from the catalogue, or scan a barcode into the search box." icon="cart" />
             }
           </div>
 
           <!-- Totals & payment -->
           <div class="mt-auto shrink-0 space-y-2.5 border-t border-line bg-surface-2/50 p-3.5">
             <div>
-              <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-customer">
-                Customer
-              </label>
+              <label [class]="label" for="pos-customer">Customer</label>
               <ui-combobox
                 inputId="pos-customer"
-                [options]="lookups.customers()"
+                [options]="state().customers"
                 [labelOf]="customerLabel"
                 [keyOf]="idOf"
                 [subOf]="customerSub"
@@ -358,12 +272,10 @@ interface CartLine extends SalesDetail {
 
             <div class="grid grid-cols-2 gap-2">
               <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-employee">
-                  Sold by
-                </label>
+                <label [class]="label" for="pos-employee">Sold by</label>
                 <ui-combobox
                   inputId="pos-employee"
-                  [options]="lookups.employees()"
+                  [options]="state().employees"
                   [labelOf]="employeeLabel"
                   [keyOf]="idOf"
                   [(value)]="employeeId"
@@ -374,12 +286,10 @@ interface CartLine extends SalesDetail {
                 />
               </div>
               <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-referred">
-                  Referred by
-                </label>
+                <label [class]="label" for="pos-referred">Referred by</label>
                 <ui-combobox
                   inputId="pos-referred"
-                  [options]="lookups.referrals()"
+                  [options]="state().referrals"
                   [labelOf]="nameOf"
                   [keyOf]="idOf"
                   [(value)]="referredId"
@@ -393,17 +303,14 @@ interface CartLine extends SalesDetail {
 
             <div class="grid grid-cols-2 gap-2">
               <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-discount">
-                  Discount
-                </label>
+                <label [class]="label" for="pos-discount">Discount</label>
                 <div class="flex">
-                  <input
-                    id="pos-discount"
-                    type="number"
-                    inputmode="decimal"
-                    class="ctl ctl-sm min-w-0 rounded-r-none"
+                  <ui-number-input
+                    inputId="pos-discount"
+                    inputClass="ctl ctl-sm min-w-0 rounded-r-none"
+                    placeholder="0"
                     [value]="discount()"
-                    (input)="discount.set(+$any($event.target).value || 0)"
+                    (valueChange)="discount.set($event); receivedTracks.set(true)"
                   />
                   <button
                     type="button"
@@ -416,50 +323,26 @@ interface CartLine extends SalesDetail {
                 </div>
               </div>
               <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-courier">
-                  Courier cost
-                </label>
-                <input
-                  id="pos-courier"
-                  type="number"
-                  inputmode="decimal"
-                  class="ctl ctl-sm"
-                  [value]="courierCost()"
-                  (input)="courierCost.set(+$any($event.target).value || 0)"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-mode">
-                  Mode
-                </label>
-                <select
-                  id="pos-mode"
-                  class="ctl ctl-sm"
-                  [value]="paymentMode()"
-                  (change)="onModeChange($any($event.target).value)"
-                >
+                <label [class]="label" for="pos-mode">Mode</label>
+                <select id="pos-mode" class="ctl ctl-sm" [value]="paymentMode()" (change)="paymentMode.set($any($event.target).value)">
                   <option value="Cash">Cash</option>
                   <option value="Bank">Bank</option>
                 </select>
               </div>
-              <div class="min-w-0">
-                <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-account">
-                  Account
-                </label>
-                <select
-                  id="pos-account"
-                  class="ctl ctl-sm"
-                  [value]="paymentAccountId() ?? ''"
-                  (change)="paymentAccountId.set(+$any($event.target).value || null)"
-                >
-                  @for (account of accounts(); track account.id) {
-                    <option [value]="account.id">{{ account.name }}</option>
-                  }
-                </select>
-              </div>
+            </div>
+
+            <div>
+              <label [class]="label" for="pos-account">Account</label>
+              <select
+                id="pos-account"
+                class="ctl ctl-sm"
+                [value]="paymentAccountId() ?? ''"
+                (change)="paymentAccountId.set(+$any($event.target).value || null)"
+              >
+                @for (account of accounts(); track account.id) {
+                  <option [value]="account.id">{{ account.name }}</option>
+                }
+              </select>
             </div>
 
             <dl class="space-y-1 pt-1 text-[13px]">
@@ -473,12 +356,6 @@ interface CartLine extends SalesDetail {
                   <dd class="num font-medium text-neg">− {{ money(discountValue()) }}</dd>
                 </div>
               }
-              @if (courierCost() > 0) {
-                <div class="flex justify-between">
-                  <dt class="text-muted">Courier</dt>
-                  <dd class="num font-medium text-ink">{{ money(courierCost()) }}</dd>
-                </div>
-              }
               <div class="flex items-baseline justify-between border-t border-line pt-2">
                 <dt class="text-[13px] font-semibold text-ink">Payable</dt>
                 <dd class="text-[22px] font-semibold tracking-tight text-ink">
@@ -489,33 +366,22 @@ interface CartLine extends SalesDetail {
             </dl>
 
             <div>
-              <label class="mb-1 block text-[11.5px] font-medium text-muted" for="pos-received">
-                Amount received
-              </label>
+              <label [class]="label" for="pos-received">Amount received</label>
               <div class="flex gap-1.5">
-                <input
-                  id="pos-received"
-                  type="number"
-                  inputmode="decimal"
-                  class="ctl"
-                  [value]="received()"
-                  (input)="received.set(+$any($event.target).value || 0)"
-                />
+                <ui-number-input inputId="pos-received" [value]="shownReceived()" (valueChange)="received.set($event); receivedTracks.set(false)" />
                 <button
                   type="button"
                   class="shrink-0 rounded-xl border border-line bg-surface px-3 text-[12px] font-semibold text-brand-text transition hover:bg-surface-2"
-                  (click)="received.set(net())"
+                  (click)="receivedTracks.set(true)"
                 >
                   Exact
                 </button>
               </div>
-              <p class="mt-1.5 text-[12px]" [class]="change() >= 0 ? 'text-muted' : 'text-warn'">
+              <p [class]="'mt-1.5 text-[12px] ' + (change() >= 0 ? 'text-muted' : 'text-warn')">
                 @if (change() >= 0) {
-                  Change to return
-                  <span class="num font-semibold text-ink">{{ money(change()) }}</span>
+                  Change to return <span class="num font-semibold text-ink">{{ money(change()) }}</span>
                 } @else {
-                  Remaining due
-                  <span class="num font-semibold text-warn">{{ money(-change()) }}</span>
+                  Remaining due <span class="num font-semibold text-warn">{{ money(-change()) }}</span>
                 }
               </p>
             </div>
@@ -524,15 +390,7 @@ interface CartLine extends SalesDetail {
 
         <!-- Pinned, so the sale can be completed without scrolling the sheet to the end. -->
         <div class="shrink-0 border-t border-line bg-surface-2/50 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          <ui-button
-            variant="primary"
-            size="lg"
-            [block]="true"
-            icon="checkCircle"
-            [disabled]="!lines().length"
-            [loading]="saving()"
-            (pressed)="checkout()"
-          >
+          <ui-button variant="primary" size="lg" [block]="true" icon="checkCircle" [disabled]="!lines().length" [loading]="saving()" (pressed)="checkout()">
             Complete sale
           </ui-button>
         </div>
@@ -542,20 +400,15 @@ interface CartLine extends SalesDetail {
     <!-- Receipt confirmation -->
     @if (lastInvoice(); as invoice) {
       <div
-        class="animate-fade fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4 backdrop-blur-sm"
+        class="animate-fade fixed inset-0 z-[95] grid place-items-center bg-black/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Sale completed"
         (click)="lastInvoice.set(null)"
       >
-        <div
-          class="animate-pop w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-float"
-          (click)="$event.stopPropagation()"
-        >
+        <div #receipt class="animate-pop w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-float" (click)="$event.stopPropagation()">
           <div class="flex flex-col items-center gap-3 border-b border-line px-6 py-7 text-center">
-            <span
-              class="animate-pulse-ring grid size-14 place-items-center rounded-full bg-pos-soft text-pos"
-            >
+            <span class="animate-pulse-ring grid size-14 place-items-center rounded-full bg-pos-soft text-pos">
               <ui-icon name="checkCircle" [size]="28" />
             </span>
             <div>
@@ -578,40 +431,17 @@ interface CartLine extends SalesDetail {
             </div>
             <div class="flex justify-between">
               <dt class="text-muted">Due</dt>
-              <dd
-                class="num font-medium"
-                [class]="(invoice.dueAmount ?? 0) > 0 ? 'text-warn' : 'text-pos'"
-              >
-                {{ currency(invoice.dueAmount) }}
-              </dd>
+              <dd [class]="'num font-medium ' + ((invoice.dueAmount ?? 0) > 0 ? 'text-warn' : 'text-pos')">{{ currency(invoice.dueAmount) }}</dd>
             </div>
           </dl>
           <div class="flex flex-col gap-2 border-t border-line px-5 py-3.5">
             <div class="flex gap-2">
-              <ui-button
-                variant="outline"
-                icon="printer"
-                [block]="true"
-                (pressed)="printReceipt(invoice)"
-              >
-                Print receipt
-              </ui-button>
-              <ui-button
-                variant="outline"
-                icon="file"
-                [block]="true"
-                (pressed)="printInvoice(invoice)"
-              >
-                A4 invoice
-              </ui-button>
+              <ui-button variant="outline" icon="printer" [block]="true" (pressed)="printReceipt(invoice)">Print receipt</ui-button>
+              <ui-button variant="outline" icon="file" [block]="true" (pressed)="printInvoice(invoice)">A4 invoice</ui-button>
             </div>
             <div class="flex gap-2">
-              <a [class]="outlineButton" [routerLink]="['/sales/invoices']" class="flex-1">
-                Open invoice list
-              </a>
-              <ui-button variant="primary" [block]="true" (pressed)="lastInvoice.set(null)">
-                New sale
-              </ui-button>
+              <a [class]="outlineLink + ' flex-1'" routerLink="/sales/invoices">Open invoice list</a>
+              <ui-button variant="primary" [block]="true" (pressed)="lastInvoice.set(null)">New sale</ui-button>
             </div>
           </div>
         </div>
@@ -619,137 +449,119 @@ interface CartLine extends SalesDetail {
     }
   `,
   host: {
-    class: 'block',
-    '(document:keydown.escape)': 'onEscape($event)',
+    '(document:keydown)': 'onKey($event)',
     '(window:resize)': 'onResize()',
   },
 })
 export class PosTerminalPage {
-  private readonly api = inject(PosApi);
-  private readonly toast = inject(ToastService);
-  private readonly print = inject(PrintService);
-  protected readonly lookups = inject(Lookups);
-
-  protected readonly money = money;
+  protected readonly label = LABEL;
+  protected readonly skeletons = [0, 1, 2, 3, 4, 5, 6, 7];
+  protected readonly outlineLink = buttonClass('outline', 'md');
   protected readonly currency = currency;
-  protected readonly short = initials;
-  protected readonly outlineButton = buttonClass('outline', 'md');
+  protected readonly money = money;
+  protected readonly initials = initials;
+  protected readonly swatch = swatch;
+  protected readonly idOf = (row: { id: number }) => row.id;
+  protected readonly nameOf = (row: NamedEntity) => row.name;
+  protected readonly customerLabel = (row: Customer) => row.customerName;
+  protected readonly customerSub = (row: Customer) => row.contactNumber;
+  protected readonly employeeLabel = (row: Employee) => row.employeeName;
 
+  protected readonly state = watch(lookupStore);
   protected readonly search = signal('');
   protected readonly category = signal<number | null>(null);
   protected readonly lines = signal<CartLine[]>([]);
-  protected readonly customerId = signal<number | string | null>(null);
+  protected readonly customerId = signal<Key>(null);
+  protected readonly employeeId = signal<Key>(null);
+  protected readonly referredId = signal<Key>(null);
   protected readonly discount = signal(0);
   protected readonly discountType = signal<DiscountType>('Percent');
-  protected readonly courierCost = signal(0);
   protected readonly paymentMode = signal<PaymentMode>('Cash');
   protected readonly paymentAccountId = signal<number | null>(null);
   protected readonly received = signal(0);
   protected readonly saving = signal(false);
   protected readonly lastInvoice = signal<SalesEntry | null>(null);
   private readonly lastLines = signal<CartLine[]>([]);
-  protected readonly employeeId = signal<number | string | null>(null);
-  protected readonly referredId = signal<number | string | null>(null);
   /** The cart sheet on phones and tablets; on desktop the cart is always on screen. */
   protected readonly cartOpen = signal(false);
+  /** False once the cashier types an amount, so it stops tracking the payable. */
+  protected readonly receivedTracks = signal(true);
 
-  private readonly cartTrigger = viewChild<ElementRef<HTMLElement>>('cartTrigger');
-  private readonly cartClose = viewChild<ElementRef<HTMLElement>>('cartClose');
-  private readonly injector = inject(Injector);
+  private readonly cartTrigger = viewChild<ElementRef<HTMLButtonElement>>('cartTrigger');
+  private readonly cartClose = viewChild<ElementRef<HTMLButtonElement>>('cartClose');
+  private readonly receipt = viewChild<ElementRef<HTMLElement>>('receipt');
 
-  protected readonly idOf = (row: { id: number }) => row.id;
-  protected readonly nameOf = (row: { name: string }) => row.name;
-  protected readonly customerLabel = (row: { customerName: string }) => row.customerName;
-  protected readonly customerSub = (row: { contactNumber: string }) => row.contactNumber;
-  protected readonly employeeLabel = (row: { employeeName: string }) => row.employeeName;
-
-  constructor() {
-    void this.lookups.ensure();
-    // Default the payment account once the account lists arrive.
-    effect(() => {
-      const accounts = this.accounts();
-      if (accounts.length && !accounts.some((a) => a.id === this.paymentAccountId())) {
-        this.paymentAccountId.set(accounts[0].id);
-      }
-    });
-    // Credit the sale to the first employee until the cashier picks someone else.
-    effect(() => {
-      const first = this.lookups.employees()[0];
-      if (first && untracked(this.employeeId) === null) {
-        this.employeeId.set(first.id);
-      }
-    });
-  }
-
-  /** Growing the window to desktop puts the cart back in its column, so drop the sheet. */
-  protected onResize(): void {
-    if (this.cartOpen() && matchMedia('(min-width: 80rem)').matches) {
-      this.cartOpen.set(false);
-    }
-  }
-
-  protected openCart(): void {
-    this.cartOpen.set(true);
-    afterNextRender(() => this.cartClose()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  protected closeCart(restoreFocus = true): void {
-    if (!this.cartOpen()) return;
-    this.cartOpen.set(false);
-    if (restoreFocus) this.cartTrigger()?.nativeElement.focus();
-  }
-
-  /** Escape dismisses the receipt first, then the cart sheet — unless a popup inside already used it. */
-  protected onEscape(event: Event): void {
-    if (event.defaultPrevented) return;
-    if (this.lastInvoice()) {
-      this.lastInvoice.set(null);
-    } else {
-      this.closeCart();
-    }
-  }
+  protected readonly prices = customerPrices(() => this.customerId()).book;
 
   protected readonly accounts = computed(() =>
-    this.paymentMode() === 'Cash' ? this.lookups.cashAccounts() : this.lookups.bankAccounts(),
+    this.paymentMode() === 'Cash' ? this.state().cashAccounts : this.state().bankAccounts,
   );
 
   protected readonly visibleItems = computed(() => {
     const needle = this.search().trim().toLowerCase();
     const category = this.category();
-    return this.lookups
-      .items()
-      .filter((item) => (category ? item.categoryId === category : true))
-      .filter((item) =>
-        needle
-          ? `${item.name} ${item.code} ${item.model} ${item.brandName ?? ''}`
-              .toLowerCase()
-              .includes(needle)
-          : true,
-      );
+    return this.state()
+      .items.filter((item) => (category ? item.categoryId === category : true))
+      .filter((item) => (needle ? `${item.name} ${item.code} ${item.model} ${item.brandName ?? ''}`.toLowerCase().includes(needle) : true));
   });
 
   protected readonly gross = computed(() =>
     round2(this.lines().reduce((total, line) => total + line.salesPrice * line.quantity, 0)),
   );
-
   protected readonly discountValue = computed(() =>
-    this.discountType() === 'Percent'
-      ? round2((this.gross() * this.discount()) / 100)
-      : round2(this.discount()),
+    this.discountType() === 'Percent' ? round2((this.gross() * this.discount()) / 100) : round2(this.discount()),
   );
+  protected readonly net = computed(() => round2(Math.max(0, this.gross() - this.discountValue())));
+  private readonly totalQuantity = computed(() => this.lines().reduce((total, line) => total + line.quantity, 0));
+  /** Keeps "received" tracking the payable while the cashier is still building the cart. */
+  protected readonly shownReceived = computed(() => (this.receivedTracks() ? this.net() : this.received()));
+  protected readonly change = computed(() => round2(this.shownReceived() - this.net()));
+  protected readonly linesLabel = computed(() => {
+    const count = this.lines().length;
+    return `${count} ${count === 1 ? 'line' : 'lines'} · ${this.totalQuantity()} units`;
+  });
 
-  protected readonly net = computed(() =>
-    round2(Math.max(0, this.gross() - this.discountValue() + this.courierCost())),
-  );
+  constructor() {
+    void lookups.ensure();
 
-  protected readonly change = computed(() => round2(this.received() - this.net()));
+    // Default the payment account once the account lists arrive or the mode changes.
+    effect(() => {
+      const accounts = this.accounts();
+      const current = this.paymentAccountId();
+      if (accounts.length && !accounts.some((a) => a.id === current)) this.paymentAccountId.set(accounts[0].id);
+    });
 
-  protected readonly totalQuantity = computed(() =>
-    this.lines().reduce((total, line) => total + line.quantity, 0),
-  );
+    // Credit the sale to the first employee until the cashier picks someone else.
+    effect(() => {
+      const first = this.state().employees[0]?.id;
+      if (first !== undefined) untracked(() => this.employeeId.update((current) => current ?? first));
+    });
 
-  protected swatch(name: string): string {
-    return `linear-gradient(135deg, oklch(0.62 0.16 ${hueOf(name)}), oklch(0.52 0.19 ${(hueOf(name) + 40) % 360}))`;
+    // A customer's agreed rates replace list prices on everything already rung up.
+    effect(() => {
+      const prices = this.prices();
+      const items = this.state().items;
+      untracked(() =>
+        this.lines.update((current) =>
+          current.map((line) => {
+            const item = items.find((candidate) => candidate.id === line.itemId);
+            return item ? { ...line, salesPrice: priceFor(item, prices) } : line;
+          }),
+        ),
+      );
+    });
+
+    // The receipt's first action takes focus, so Enter prints it.
+    effect(() => {
+      const receipt = this.receipt()?.nativeElement;
+      if (receipt) requestAnimationFrame(() => receipt.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }));
+    });
+  }
+
+  protected chip(active: boolean): string {
+    return `shrink-0 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition ${
+      active ? 'bg-brand text-white shadow-soft' : 'bg-surface-2 text-muted hover:text-ink'
+    }`;
   }
 
   protected countOf(itemId: number): number {
@@ -758,105 +570,115 @@ export class PosTerminalPage {
       .reduce((total, line) => total + line.quantity, 0);
   }
 
-  protected addFirstMatch(): void {
+  protected addFirst(): void {
     const first = this.visibleItems()[0];
-    if (first) {
-      this.addToCart(first);
-      this.search.set('');
-    }
+    if (!first) return;
+    this.addToCart(first);
+    this.search.set('');
   }
 
   protected addToCart(item: Item): void {
-    this.lines.update((lines) => {
-      const existing = lines.find((line) => line.itemId === item.id);
+    const prices = this.prices();
+    this.lines.update((current) => {
+      const existing = current.find((line) => line.itemId === item.id);
       if (existing) {
-        return lines.map((line) =>
-          line.key === existing.key ? { ...line, quantity: line.quantity + 1 } : line,
-        );
+        return current.map((line) => (line.key === existing.key ? { ...line, quantity: line.quantity + 1 } : line));
       }
       return [
-        ...lines,
+        ...current,
         {
           key: `${item.id}-${Date.now()}`,
           itemId: item.id,
           itemName: item.name,
           itemCode: item.code,
-          salesPrice: item.salesPrice,
+          salesPrice: priceFor(item, prices),
           quantity: 1,
           serialNo: '',
         },
       ];
     });
-    this.syncReceived();
+    this.receivedTracks.set(true);
   }
 
-  protected step(key: string, delta: number): void {
-    this.lines.update((lines) =>
-      lines
-        .map((line) =>
-          line.key === key ? { ...line, quantity: clamp(line.quantity + delta, 0, 9999) } : line,
-        )
+  protected setQuantity(key: string, quantity: number): void {
+    this.lines.update((current) =>
+      current
+        .map((line) => (line.key === key ? { ...line, quantity: clamp(quantity, 0, 9999) } : line))
         .filter((line) => line.quantity > 0),
     );
-    this.syncReceived();
+    this.receivedTracks.set(true);
   }
 
-  protected setQuantity(key: string, value: string): void {
-    const quantity = clamp(Number(value) || 0, 0, 9999);
-    this.lines.update((lines) =>
-      lines
-        .map((line) => (line.key === key ? { ...line, quantity } : line))
-        .filter((line) => line.quantity > 0),
-    );
-    this.syncReceived();
+  protected cleanQuantity(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    field.value = cleanNumber(field.value, { integer: true });
   }
 
-  protected removeLine(key: string): void {
-    this.lines.update((lines) => lines.filter((line) => line.key !== key));
-    this.syncReceived();
+  protected commitQuantity(key: string, event: Event): void {
+    const field = event.target as HTMLInputElement;
+    this.setQuantity(key, parseNumber(field.value));
+    const line = this.lines().find((candidate) => candidate.key === key);
+    if (line) field.value = String(line.quantity);
+  }
+
+  protected toggleDiscountType(): void {
+    this.discountType.set(this.discountType() === 'Percent' ? 'Tk' : 'Percent');
+    this.receivedTracks.set(true);
   }
 
   protected clear(): void {
     this.lines.set([]);
     this.discount.set(0);
-    this.courierCost.set(0);
     this.received.set(0);
+    this.receivedTracks.set(true);
   }
 
-  protected toggleDiscountType(): void {
-    this.discountType.update((type) => (type === 'Percent' ? 'Flat' : 'Percent'));
-    this.syncReceived();
+  protected openCart(): void {
+    this.cartOpen.set(true);
+    requestAnimationFrame(() => this.cartClose()?.nativeElement.focus());
   }
 
-  protected onModeChange(mode: string): void {
-    this.paymentMode.set(mode as PaymentMode);
+  protected closeCart(restoreFocus = true): void {
+    this.cartOpen.set(false);
+    if (restoreFocus) this.cartTrigger()?.nativeElement.focus();
+  }
+
+  /** Escape dismisses the receipt first, then the cart sheet — unless a popup inside already used it. */
+  protected onKey(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (this.lastInvoice()) this.lastInvoice.set(null);
+    else if (this.cartOpen()) this.closeCart();
+  }
+
+  /** Growing the window to desktop puts the cart back in its column, so drop the sheet. */
+  protected onResize(): void {
+    if (matchMedia('(min-width: 80rem)').matches) this.cartOpen.set(false);
   }
 
   /** The lines as they were rung up, falling back to what the API echoed back. */
   private receiptLines(invoice: SalesEntry) {
-    const snapshot = this.lastLines();
-    if (snapshot.length) {
-      return snapshot.map((line) => ({
-        name: line.itemName,
-        note: line.serialNo || undefined,
-        quantity: line.quantity,
-        rate: line.salesPrice,
-        amount: round2(line.salesPrice * line.quantity),
-      }));
-    }
-    return invoice.details.map((line) => ({
-      name: line.itemName ?? 'Item',
+    const lastLines = this.lastLines();
+    const source = lastLines.length
+      ? lastLines.map((line) => ({ name: line.itemName, serialNo: line.serialNo, quantity: line.quantity, rate: line.salesPrice }))
+      : invoice.details.map((line) => ({
+          name: line.itemName ?? 'Item',
+          serialNo: line.serialNo,
+          quantity: line.quantity,
+          rate: line.salesPrice,
+        }));
+    return source.map((line) => ({
+      name: line.name,
       note: line.serialNo || undefined,
       quantity: line.quantity,
-      rate: line.salesPrice,
-      amount: round2(line.salesPrice * line.quantity),
+      rate: line.rate,
+      amount: round2(line.rate * line.quantity),
     }));
   }
 
   /** 80mm till receipt for the customer standing at the counter. */
   protected printReceipt(invoice: SalesEntry): void {
-    const discount = (invoice.grossAmount ?? 0) - (invoice.netAmount ?? 0) + invoice.courierCost;
-    this.print.receipt({
+    const less = (invoice.grossAmount ?? 0) - (invoice.netAmount ?? 0);
+    print.receipt({
       documentNo: invoice.invoiceNo,
       filename: `receipt-${invoice.invoiceNo}`,
       meta: [
@@ -867,8 +689,7 @@ export class PosTerminalPage {
       lines: this.receiptLines(invoice),
       totals: [
         { label: 'Gross', value: money(invoice.grossAmount) },
-        ...(discount > 0.005 ? [{ label: 'Discount', value: `- ${money(discount)}` }] : []),
-        ...(invoice.courierCost ? [{ label: 'Courier', value: money(invoice.courierCost) }] : []),
+        ...(less > 0.005 ? [{ label: 'Discount', value: `- ${money(less)}` }] : []),
         { label: 'Net', value: currency(invoice.netAmount), strong: true },
         { label: 'Received', value: money(invoice.receiveAmount) },
         { label: 'Due', value: money(invoice.dueAmount) },
@@ -878,8 +699,8 @@ export class PosTerminalPage {
 
   /** The same sale on a letterhead, for a customer who wants an A4 invoice. */
   protected printInvoice(invoice: SalesEntry): void {
-    const discount = (invoice.grossAmount ?? 0) - (invoice.netAmount ?? 0) + invoice.courierCost;
-    this.print.document({
+    const less = (invoice.grossAmount ?? 0) - (invoice.netAmount ?? 0);
+    print.document({
       title: 'Sales invoice',
       documentNo: invoice.invoiceNo,
       status: (invoice.dueAmount ?? 0) > 0.5 ? 'Due' : 'Paid',
@@ -893,12 +714,14 @@ export class PosTerminalPage {
       section: {
         columns: [
           { key: 'Item', align: 'left' },
+          { key: 'Serial', align: 'left' },
           { key: 'Qty', align: 'right' },
           { key: 'Rate', align: 'right' },
           { key: 'Amount', align: 'right' },
         ],
         rows: this.receiptLines(invoice).map((line) => ({
           Item: line.name,
+          Serial: line.note ?? '',
           Qty: line.quantity,
           Rate: line.rate,
           Amount: line.amount,
@@ -907,7 +730,7 @@ export class PosTerminalPage {
       },
       totals: [
         { label: 'Gross', value: currency(invoice.grossAmount) },
-        { label: 'Discount', value: `− ${currency(discount)}` },
+        { label: 'Discount', value: `− ${currency(less)}` },
         { label: 'Net payable', value: currency(invoice.netAmount), strong: true },
         { label: 'Received', value: currency(invoice.receiveAmount) },
         { label: 'Due', value: currency(invoice.dueAmount) },
@@ -917,44 +740,32 @@ export class PosTerminalPage {
     });
   }
 
-  /** Keeps "received" tracking the payable while the cashier is still building the cart. */
-  private syncReceived(): void {
-    this.received.set(this.net());
-  }
-
   protected async checkout(): Promise<void> {
-    if (!this.lines().length) return;
+    const snapshot = this.lines();
+    if (!snapshot.length) return;
     this.saving.set(true);
     // Kept for the receipt: `clear()` empties the cart the moment the sale posts.
-    const lines = this.lines();
     try {
-      const payload: Partial<SalesEntry> = {
+      const invoice = await posApi.sales.create({
         invoiceDate: today(),
-        branchId: this.lookups.branches()[0]?.id ?? 1,
-        customerId: this.customerId() === null ? null : Number(this.customerId()),
-        byReferredId: this.referredId() === null ? null : Number(this.referredId()),
-        byEmployeeId: this.employeeId() === null ? null : Number(this.employeeId()),
+        branchId: this.state().branches[0]?.id ?? 1,
+        customerId: toId(this.customerId()),
+        byReferredId: toId(this.referredId()),
+        byEmployeeId: toId(this.employeeId()),
         courierNameId: null,
-        courierCost: this.courierCost(),
         courierCondition: 0,
-        details: lines.map(({ itemId, salesPrice, quantity, serialNo }) => ({
-          itemId,
-          salesPrice,
-          quantity,
-          serialNo,
-        })),
+        details: snapshot.map(({ itemId, salesPrice, quantity, serialNo }) => ({ itemId, salesPrice, quantity, serialNo })),
         discount: this.discount(),
         discountType: this.discountType(),
-        receiveAmount: Math.min(this.received(), this.net()),
+        receiveAmount: Math.min(this.shownReceived(), this.net()),
         paymentMode: this.paymentMode(),
         paymentAccountId: this.paymentAccountId(),
         remarks: 'Counter sale',
-        postBy: 'Aman',
-      };
-      const invoice = await firstValueFrom(this.api.sales.create(payload));
+        postBy: currentUserName(),
+      });
       this.lastInvoice.set(invoice);
-      this.lastLines.set(lines);
-      this.toast.success('Sale recorded', `${invoice.invoiceNo} · ${currency(invoice.netAmount)}`);
+      this.lastLines.set(snapshot);
+      toast.success('Sale recorded', `${invoice.invoiceNo} · ${currency(invoice.netAmount)}`);
       this.clear();
       // The receipt dialog takes over, so focus stays with it rather than the trigger.
       this.closeCart(false);
@@ -962,7 +773,7 @@ export class PosTerminalPage {
       // The same cashier rings up the next sale; the referral belonged to this customer.
       this.referredId.set(null);
     } catch {
-      /* surfaced by the error interceptor */
+      /* surfaced by the transport */
     } finally {
       this.saving.set(false);
     }

@@ -1,31 +1,29 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
+import { customerPrices, priceFor } from '@/lib/customer-prices';
+import { amountInWords, clamp, currency, money, prettyDate, round2, today } from '@/lib/format';
+import { lookupStore, lookups } from '@/lib/lookups';
 import {
   COURIER_CONDITIONS,
+  type Customer,
   type DiscountType,
+  type Employee,
   type Item,
+  type NamedEntity,
   type PaymentMode,
   type SalesEntry,
-} from '../../core/models';
-import { Lookups } from '../../core/services/lookups';
-import { PosApi } from '../../core/services/pos-api';
-import { PrintService } from '../../core/services/print';
-import { ToastService } from '../../core/services/toast';
-import {
-  amountInWords,
-  clamp,
-  currency,
-  money,
-  prettyDate,
-  round2,
-  today,
-} from '../../core/util/format';
-import { buttonClass, UiButton } from '../../shared/ui/button';
-import { UiCombobox } from '../../shared/ui/combobox';
-import { UiCount } from '../../shared/ui/count';
-import { UiIcon } from '../../shared/ui/icon';
-import { UiCard, UiEmpty, UiField, UiPageHeader } from '../../shared/ui/primitives';
+} from '@/lib/models';
+import { posApi } from '@/lib/pos-api';
+import { print } from '@/lib/print-service';
+import { currentUserName } from '@/lib/session';
+import { watch } from '@/lib/store';
+import { toast } from '@/lib/toast';
+import { UiButton, buttonClass } from '@/ui/button';
+import { UiCombobox } from '@/ui/combobox';
+import { UiCount } from '@/ui/count';
+import { UiIcon } from '@/ui/icon';
+import { UiNumberInput } from '@/ui/number-input';
+import { UiBadge, UiCard, UiEmpty, UiField, UiPageHeader } from '@/ui/primitives';
 
 interface EditableLine {
   key: string;
@@ -34,47 +32,32 @@ interface EditableLine {
   salesPrice: number;
   quantity: number;
   serialNo: string;
+  /** Set once the rate is typed by hand, so a customer change leaves it alone. */
+  manualPrice: boolean;
 }
 
+type Key = number | string | null;
+
 let lineSeed = 0;
+const nextKey = () => `line-${lineSeed++}`;
+const toId = (value: Key) => (value === null || value === '' ? null : Number(value));
+
+const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase';
 
 @Component({
   selector: 'app-sales-form',
-  imports: [
-    RouterLink,
-    UiPageHeader,
-    UiCard,
-    UiField,
-    UiButton,
-    UiCombobox,
-    UiIcon,
-    UiCount,
-    UiEmpty,
-  ],
+  imports: [RouterLink, UiButton, UiCombobox, UiCount, UiIcon, UiNumberInput, UiBadge, UiCard, UiEmpty, UiField, UiPageHeader],
   template: `
     <div class="space-y-4">
       <ui-page-header
         icon="receipt"
-        [title]="isEdit() ? 'Edit invoice ' + documentNo() : 'New sales invoice'"
+        [title]="isEdit ? 'Edit invoice ' + documentNo() : 'New sales invoice'"
         subtitle="Stock leaves the branch and the customer ledger moves the moment this is saved."
       >
-        <a [class]="ghostButton" routerLink="/sales/invoices">Cancel</a>
-        <ui-button
-          variant="outline"
-          icon="printer"
-          [disabled]="!lines().length"
-          (pressed)="printPdf()"
-        >
-          Print / PDF
-        </ui-button>
-        <ui-button
-          variant="primary"
-          icon="save"
-          [loading]="saving()"
-          [disabled]="!lines().length"
-          (pressed)="save()"
-        >
-          {{ isEdit() ? 'Save invoice' : 'Post invoice' }}
+        <a [class]="ghostLink" routerLink="/sales/invoices">Cancel</a>
+        <ui-button variant="outline" icon="printer" [disabled]="!lines().length" (pressed)="printPdf()">Print / PDF</ui-button>
+        <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!lines().length || !loaded()" (pressed)="save()">
+          {{ isEdit ? 'Save invoice' : 'Post invoice' }}
         </ui-button>
       </ui-page-header>
 
@@ -83,18 +66,13 @@ let lineSeed = 0;
           <ui-card heading="Document" icon="file">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <ui-field label="Invoice date" for="sf-date" [required]="true">
-                <input
-                  id="sf-date"
-                  type="date"
-                  class="ctl"
-                  [value]="invoiceDate()"
-                  (change)="invoiceDate.set($any($event.target).value)"
-                />
+                <input id="sf-date" type="date" class="ctl" [value]="invoiceDate()" (input)="invoiceDate.set($any($event.target).value)" />
               </ui-field>
 
-              <ui-field label="Branch" [required]="true">
+              <ui-field label="Branch" for="sf-branch" [required]="true">
                 <ui-combobox
-                  [options]="lookups.branches()"
+                  inputId="sf-branch"
+                  [options]="state().branches"
                   [labelOf]="nameOf"
                   [keyOf]="idOf"
                   [(value)]="branchId"
@@ -102,20 +80,23 @@ let lineSeed = 0;
                 />
               </ui-field>
 
-              <ui-field label="Customer" hint="Leave empty for a walk-in sale.">
+              <ui-field label="Customer" for="sf-customer" [hint]="customerHint()">
                 <ui-combobox
-                  [options]="lookups.customers()"
+                  inputId="sf-customer"
+                  [options]="state().customers"
                   [labelOf]="customerLabel"
                   [keyOf]="idOf"
                   [subOf]="customerSub"
-                  [(value)]="customerId"
+                  [value]="customerId()"
+                  (valueChange)="pickCustomer($event)"
                   placeholder="Walk-in customer"
                 />
               </ui-field>
 
-              <ui-field label="Sold by">
+              <ui-field label="Sold by" for="sf-employee">
                 <ui-combobox
-                  [options]="lookups.employees()"
+                  inputId="sf-employee"
+                  [options]="state().employees"
                   [labelOf]="employeeLabel"
                   [keyOf]="idOf"
                   [(value)]="employeeId"
@@ -123,9 +104,10 @@ let lineSeed = 0;
                 />
               </ui-field>
 
-              <ui-field label="Referred by">
+              <ui-field label="Referred by" for="sf-referred">
                 <ui-combobox
-                  [options]="lookups.referrals()"
+                  inputId="sf-referred"
+                  [options]="state().referrals"
                   [labelOf]="nameOf"
                   [keyOf]="idOf"
                   [(value)]="referredId"
@@ -134,39 +116,25 @@ let lineSeed = 0;
               </ui-field>
 
               <ui-field label="Remarks" for="sf-remarks">
-                <input
-                  id="sf-remarks"
-                  type="text"
-                  class="ctl"
-                  [value]="remarks()"
-                  (input)="remarks.set($any($event.target).value)"
-                />
+                <input id="sf-remarks" type="text" class="ctl" [value]="remarks()" (input)="remarks.set($any($event.target).value)" />
               </ui-field>
             </div>
           </ui-card>
 
-          <ui-card
-            heading="Lines"
-            [subheading]="lines().length + ' items on this invoice'"
-            icon="box"
-            [padded]="false"
-          >
-            <div card-actions>
-              <ui-button variant="soft" size="sm" icon="plus" (pressed)="addBlankLine()"
-                >Add line</ui-button
-              >
-            </div>
-
+          <ui-card heading="Lines" [subheading]="lines().length + ' items on this invoice'" icon="box" [padded]="false">
+            <ui-button card-actions variant="soft" size="sm" icon="plus" (pressed)="addBlankLine()">Add line</ui-button>
             <div class="border-b border-line bg-surface-2/50 p-3.5">
               <ui-combobox
-                [options]="lookups.items()"
+                [options]="state().items"
                 [labelOf]="itemLabel"
                 [keyOf]="idOf"
                 [subOf]="itemSub"
-                [(value)]="picker"
+                [value]="null"
+                [action]="true"
+                (selected)="addItem($event)"
+                ariaLabel="Add an item"
                 placeholder="Search the catalogue to add an item…"
                 searchPlaceholder="Item name, code or model…"
-                (selected)="addItem($event)"
               />
             </div>
 
@@ -175,82 +143,53 @@ let lineSeed = 0;
                 <table class="w-full text-left text-sm">
                   <thead>
                     <tr class="border-b border-line bg-surface-2/40">
-                      <th
-                        class="w-16 px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Item No.
-                      </th>
-                      <th
-                        class="px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Item
-                      </th>
-                      <th
-                        class="w-28 px-3 py-2.5 text-right text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Rate
-                      </th>
-                      <th
-                        class="w-24 px-3 py-2.5 text-right text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Qty
-                      </th>
-                      <th
-                        class="w-36 px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Serial
-                      </th>
-                      <th
-                        class="w-28 px-3 py-2.5 text-right text-[11px] font-semibold tracking-wider text-faint uppercase"
-                      >
-                        Amount
-                      </th>
+                      <th [class]="th + ' w-16'">Item No.</th>
+                      <th [class]="th">Item</th>
+                      <th [class]="th + ' w-32 text-right'">Rate</th>
+                      <th [class]="th + ' w-24 text-right'">Qty</th>
+                      <th [class]="th + ' w-36'">Serial</th>
+                      <th [class]="th + ' w-28 text-right'">Amount</th>
                       <th class="w-10 px-3 py-2.5"><span class="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (line of lines(); track line.key; let i = $index) {
-                      <tr
-                        class="stagger border-b border-line/70 last:border-0"
-                        [style]="'--i:' + i"
-                      >
+                      <tr class="stagger border-b border-line/70 last:border-0" [style.--i]="i">
                         <td class="num px-3 py-2 text-faint">{{ i + 1 }}</td>
-                        <td class="px-3 py-2">
+                        <td class="min-w-48 px-3 py-2">
                           <ui-combobox
-                            [options]="lookups.items()"
+                            [options]="state().items"
                             [labelOf]="itemLabel"
                             [keyOf]="idOf"
                             [subOf]="itemSub"
                             [value]="line.itemId"
                             [compact]="true"
                             [clearable]="false"
+                            [ariaLabel]="'Item for line ' + (i + 1)"
                             placeholder="Choose an item"
-                            (selected)="setLineItem(line.key, $event)"
+                            (selected)="patch(line.key, { itemId: $event.id, itemName: $event.name, salesPrice: priceOf($event), manualPrice: false })"
                           />
                         </td>
                         <td class="px-3 py-2">
-                          <input
-                            type="number"
-                            step="0.01"
-                            class="ctl ctl-sm text-right"
+                          <ui-number-input
+                            inputClass="ctl ctl-sm text-right"
                             [value]="line.salesPrice"
-                            [attr.aria-label]="'Rate for line ' + (i + 1)"
-                            (input)="
-                              patch(line.key, { salesPrice: +$any($event.target).value || 0 })
-                            "
+                            [ariaLabel]="'Rate for line ' + (i + 1)"
+                            (valueChange)="patch(line.key, { salesPrice: $event, manualPrice: true })"
                           />
+                          @if (line.itemId !== null && prices().has(line.itemId) && !line.manualPrice) {
+                            <span class="mt-1 block text-right">
+                              <ui-badge tone="info">Agreed rate</ui-badge>
+                            </span>
+                          }
                         </td>
                         <td class="px-3 py-2">
-                          <input
-                            type="number"
-                            class="ctl ctl-sm text-right"
+                          <ui-number-input
+                            [integer]="true"
+                            inputClass="ctl ctl-sm text-right"
                             [value]="line.quantity"
-                            [attr.aria-label]="'Quantity for line ' + (i + 1)"
-                            (input)="
-                              patch(line.key, {
-                                quantity: clamp(+$any($event.target).value || 0, 0, 99999),
-                              })
-                            "
+                            [ariaLabel]="'Quantity for line ' + (i + 1)"
+                            (valueChange)="patch(line.key, { quantity: clamp($event, 0, 99999) })"
                           />
                         </td>
                         <td class="px-3 py-2">
@@ -259,13 +198,11 @@ let lineSeed = 0;
                             class="ctl ctl-sm"
                             placeholder="SN-…"
                             [value]="line.serialNo"
-                            [attr.aria-label]="'Serial number for line ' + (i + 1)"
+                            [attr.aria-label]="'Serial or lot number for line ' + (i + 1)"
                             (input)="patch(line.key, { serialNo: $any($event.target).value })"
                           />
                         </td>
-                        <td class="num px-3 py-2 text-right font-medium text-ink">
-                          {{ money(line.salesPrice * line.quantity) }}
-                        </td>
+                        <td class="num px-3 py-2 text-right font-medium text-ink">{{ money(line.salesPrice * line.quantity) }}</td>
                         <td class="px-3 py-2 text-right">
                           <button
                             type="button"
@@ -282,41 +219,24 @@ let lineSeed = 0;
                 </table>
               </div>
             } @else {
-              <ui-empty
-                title="No lines yet"
-                message="Pick an item above to start the invoice."
-                icon="box"
-              />
+              <ui-empty title="No lines yet" message="Pick an item above to start the invoice." icon="box" />
             }
           </ui-card>
 
           <ui-card heading="Courier" subheading="Only needed for deliveries" icon="truck">
-            <div class="grid gap-4 sm:grid-cols-3">
-              <ui-field label="Courier partner">
+            <div class="grid gap-4 sm:grid-cols-2">
+              <ui-field label="Courier partner" for="sf-courier">
                 <ui-combobox
-                  [options]="lookups.couriers()"
+                  inputId="sf-courier"
+                  [options]="state().couriers"
                   [labelOf]="nameOf"
                   [keyOf]="idOf"
                   [(value)]="courierNameId"
                   placeholder="No courier"
                 />
               </ui-field>
-              <ui-field label="Courier cost" for="sf-courier-cost">
-                <input
-                  id="sf-courier-cost"
-                  type="number"
-                  class="ctl"
-                  [value]="courierCost()"
-                  (input)="courierCost.set(+$any($event.target).value || 0)"
-                />
-              </ui-field>
               <ui-field label="Delivery status" for="sf-courier-state">
-                <select
-                  id="sf-courier-state"
-                  class="ctl"
-                  [value]="courierCondition()"
-                  (change)="courierCondition.set(+$any($event.target).value)"
-                >
+                <select id="sf-courier-state" class="ctl" [value]="courierCondition()" (change)="courierCondition.set(+$any($event.target).value)">
                   <option [value]="0">Not a courier sale</option>
                   @for (condition of courierConditions; track condition.value) {
                     <option [value]="condition.value">{{ condition.label }}</option>
@@ -333,23 +253,12 @@ let lineSeed = 0;
             <div class="space-y-3.5">
               <div class="grid grid-cols-2 gap-3">
                 <ui-field label="Discount" for="sf-discount">
-                  <input
-                    id="sf-discount"
-                    type="number"
-                    class="ctl"
-                    [value]="discount()"
-                    (input)="discount.set(+$any($event.target).value || 0)"
-                  />
+                  <ui-number-input inputId="sf-discount" [(value)]="discount" />
                 </ui-field>
                 <ui-field label="Type" for="sf-discount-type">
-                  <select
-                    id="sf-discount-type"
-                    class="ctl"
-                    [value]="discountType()"
-                    (change)="discountType.set($any($event.target).value)"
-                  >
+                  <select id="sf-discount-type" class="ctl" [value]="discountType()" (change)="discountType.set($any($event.target).value)">
                     <option value="Percent">Percent</option>
-                    <option value="Flat">Flat amount</option>
+                    <option value="Tk">Flat amount (৳)</option>
                   </select>
                 </ui-field>
               </div>
@@ -363,12 +272,6 @@ let lineSeed = 0;
                   <dt class="text-muted">Discount</dt>
                   <dd class="num font-medium text-neg">− {{ money(discountValue()) }}</dd>
                 </div>
-                @if (courierCost() > 0) {
-                  <div class="flex justify-between">
-                    <dt class="text-muted">Courier</dt>
-                    <dd class="num font-medium text-ink">{{ money(courierCost()) }}</dd>
-                  </div>
-                }
                 <div class="flex items-baseline justify-between border-t border-line pt-2">
                   <dt class="font-semibold text-ink">Net payable</dt>
                   <dd class="text-[20px] font-semibold text-ink">
@@ -380,12 +283,7 @@ let lineSeed = 0;
 
               <div class="grid grid-cols-2 gap-3">
                 <ui-field label="Mode" for="sf-mode">
-                  <select
-                    id="sf-mode"
-                    class="ctl"
-                    [value]="paymentMode()"
-                    (change)="onModeChange($any($event.target).value)"
-                  >
+                  <select id="sf-mode" class="ctl" [value]="paymentMode()" (change)="onMode($any($event.target).value)">
                     <option value="Cash">Cash</option>
                     <option value="Bank">Bank</option>
                   </select>
@@ -406,13 +304,7 @@ let lineSeed = 0;
 
               <ui-field label="Amount received" for="sf-received" [hint]="dueHint()">
                 <div class="flex gap-1.5">
-                  <input
-                    id="sf-received"
-                    type="number"
-                    class="ctl"
-                    [value]="receiveAmount()"
-                    (input)="receiveAmount.set(+$any($event.target).value || 0)"
-                  />
+                  <ui-number-input inputId="sf-received" [(value)]="receiveAmount" />
                   <button
                     type="button"
                     class="shrink-0 rounded-xl border border-line bg-surface px-3 text-[12px] font-semibold text-brand-text transition hover:bg-surface-2"
@@ -428,40 +320,36 @@ let lineSeed = 0;
       </div>
     </div>
   `,
-  host: { class: 'block' },
 })
 export class SalesFormPage {
-  private readonly api = inject(PosApi);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
-  protected readonly lookups = inject(Lookups);
-  private readonly print = inject(PrintService);
-
+  private readonly route = inject(ActivatedRoute);
+  protected readonly th = TH;
+  protected readonly ghostLink = buttonClass('ghost', 'md');
+  protected readonly courierConditions = COURIER_CONDITIONS;
   protected readonly money = money;
   protected readonly clamp = clamp;
-  protected readonly ghostButton = buttonClass('ghost', 'md');
-  protected readonly courierConditions = COURIER_CONDITIONS;
-
-  protected readonly nameOf = (row: { name: string }) => row.name;
   protected readonly idOf = (row: { id: number }) => row.id;
-  protected readonly customerLabel = (row: { customerName: string }) => row.customerName;
-  protected readonly customerSub = (row: { contactNumber: string }) => row.contactNumber;
-  protected readonly employeeLabel = (row: { employeeName: string }) => row.employeeName;
+  protected readonly nameOf = (row: NamedEntity) => row.name;
+  protected readonly customerLabel = (row: Customer) => row.customerName;
+  protected readonly customerSub = (row: Customer) => row.contactNumber;
+  protected readonly employeeLabel = (row: Employee) => row.employeeName;
   protected readonly itemLabel = (row: Item) => row.name;
   protected readonly itemSub = (row: Item) => `${row.code} · ${currency(row.salesPrice)}`;
 
-  private readonly editingId = signal<number | null>(null);
+  private readonly editId = Number(this.route.snapshot.queryParamMap.get('id')) || null;
+  protected readonly isEdit = this.editId !== null;
+  protected readonly state = watch(lookupStore);
+
+  protected readonly loaded = signal(false);
   protected readonly documentNo = signal('');
   protected readonly saving = signal(false);
-
   protected readonly invoiceDate = signal(today());
-  protected readonly branchId = signal<number | string | null>(null);
-  protected readonly customerId = signal<number | string | null>(null);
-  protected readonly employeeId = signal<number | string | null>(null);
-  protected readonly referredId = signal<number | string | null>(null);
-  protected readonly courierNameId = signal<number | string | null>(null);
-  protected readonly courierCost = signal(0);
+  protected readonly branchId = signal<Key>(null);
+  protected readonly customerId = signal<Key>(null);
+  protected readonly employeeId = signal<Key>(null);
+  protected readonly referredId = signal<Key>(null);
+  protected readonly courierNameId = signal<Key>(null);
   protected readonly courierCondition = signal(0);
   protected readonly remarks = signal('');
   protected readonly discount = signal(0);
@@ -470,149 +358,173 @@ export class SalesFormPage {
   protected readonly paymentAccountId = signal<number | null>(null);
   protected readonly receiveAmount = signal(0);
   protected readonly lines = signal<EditableLine[]>([]);
-  /** The "search to add" box clears itself after every pick. */
-  protected readonly picker = signal<number | string | null>(null);
 
-  protected readonly isEdit = computed(() => this.editingId() !== null);
+  private readonly priceBook = customerPrices(() => this.customerId());
+  protected readonly prices = this.priceBook.book;
+  private readonly pricesLoading = this.priceBook.loading;
+  /** Set when the user picks a customer, so their rates are applied once they arrive. */
+  private repricePending = false;
 
   protected readonly accounts = computed(() =>
-    this.paymentMode() === 'Cash' ? this.lookups.cashAccounts() : this.lookups.bankAccounts(),
+    this.paymentMode() === 'Cash' ? this.state().cashAccounts : this.state().bankAccounts,
   );
-
   protected readonly gross = computed(() =>
     round2(this.lines().reduce((total, line) => total + line.salesPrice * line.quantity, 0)),
   );
-
   protected readonly discountValue = computed(() =>
-    this.discountType() === 'Percent'
-      ? round2((this.gross() * this.discount()) / 100)
-      : round2(this.discount()),
+    this.discountType() === 'Percent' ? round2((this.gross() * this.discount()) / 100) : round2(this.discount()),
   );
-
-  protected readonly net = computed(() =>
-    round2(Math.max(0, this.gross() - this.discountValue() + this.courierCost())),
+  protected readonly net = computed(() => round2(Math.max(0, this.gross() - this.discountValue())));
+  protected readonly due = computed(() => round2(this.net() - this.receiveAmount()));
+  protected readonly dueHint = computed(() =>
+    this.due() <= 0.5 ? 'Nothing left outstanding on this invoice.' : `${currency(this.due())} will be added to the customer ledger.`,
   );
-
-  protected readonly dueHint = computed(() => {
-    const due = round2(this.net() - this.receiveAmount());
-    if (due <= 0.5) return 'Nothing left outstanding on this invoice.';
-    return `${currency(due)} will be added to the customer ledger.`;
-  });
+  private readonly customer = computed(() => this.state().customers.find((row) => row.id === toId(this.customerId())));
+  protected readonly customerHint = computed(() =>
+    this.customer()
+      ? this.prices().size
+        ? `${this.prices().size} agreed rate(s) on file for this customer.`
+        : this.pricesLoading()
+          ? "Loading this customer's rates…"
+          : 'No agreed rates — list prices apply.'
+      : 'Leave empty for a walk-in sale.',
+  );
 
   constructor() {
-    void this.bootstrap();
+    void this.initialise(inject(DestroyRef));
+
+    // Once a newly picked customer's rates arrive, reprice every line not set by hand.
+    effect(() => {
+      const prices = this.prices();
+      const loading = this.pricesLoading();
+      const items = this.state().items;
+      const lines = this.lines();
+      if (!this.repricePending || loading) return;
+      this.repricePending = false;
+      let changed = 0;
+      const next = lines.map((line) => {
+        const item = items.find((candidate) => candidate.id === line.itemId);
+        if (!item || line.manualPrice) return line;
+        const rate = priceFor(item, prices);
+        if (rate === line.salesPrice) return line;
+        changed++;
+        return { ...line, salesPrice: rate };
+      });
+      if (changed) {
+        untracked(() => this.lines.set(next));
+        toast.info('Lines repriced', `${changed} line(s) now use ${prices.size ? "this customer's agreed" : 'list'} rates.`);
+      }
+    });
   }
 
-  private async bootstrap(): Promise<void> {
-    await this.lookups.ensure();
-    this.branchId.set(this.lookups.branches()[0]?.id ?? null);
-    this.paymentAccountId.set(this.lookups.cashAccounts()[0]?.id ?? null);
-
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id || id === 'new') return;
+  private async initialise(destroyRef: DestroyRef): Promise<void> {
+    let live = true;
+    destroyRef.onDestroy(() => (live = false));
+    // The invoice is fetched alongside the pick lists rather than after them.
+    const pending = this.editId
+      ? posApi.sales.byId(this.editId).then(
+          (invoice) => ({ invoice }),
+          (error: unknown) => ({ error }),
+        )
+      : null;
+    await lookups.ensure();
+    const { branches, cashAccounts } = lookups.get();
+    if (!live) return;
+    this.branchId.update((current) => current ?? branches[0]?.id ?? null);
+    this.paymentAccountId.update((current) => current ?? cashAccounts[0]?.id ?? null);
+    if (!pending) return this.loaded.set(true);
 
     try {
-      const invoice = await firstValueFrom(this.api.sales.byId(Number(id)));
-      this.editingId.set(invoice.id);
+      const result = await pending;
+      if ('error' in result) throw result.error;
+      const { invoice } = result;
+      if (!live) return;
       this.documentNo.set(invoice.invoiceNo);
-      this.invoiceDate.set(invoice.invoiceDate);
+      this.invoiceDate.set(invoice.invoiceDate?.slice(0, 10) ?? today());
       this.branchId.set(invoice.branchId);
       this.customerId.set(invoice.customerId);
       this.employeeId.set(invoice.byEmployeeId);
       this.referredId.set(invoice.byReferredId);
       this.courierNameId.set(invoice.courierNameId);
-      this.courierCost.set(invoice.courierCost ?? 0);
       this.courierCondition.set(invoice.courierCondition ?? 0);
       this.remarks.set(invoice.remarks ?? '');
       this.discount.set(invoice.discount ?? 0);
-      this.discountType.set(invoice.discountType ?? 'Percent');
+      this.discountType.set(invoice.discountType === 'Percent' ? 'Percent' : 'Tk');
       this.paymentMode.set(invoice.paymentMode ?? 'Cash');
       this.paymentAccountId.set(invoice.paymentAccountId ?? null);
       this.receiveAmount.set(invoice.receiveAmount ?? 0);
+      // Rates on a posted invoice are what was charged; keep them as they are.
       this.lines.set(
         invoice.details.map((line) => ({
-          key: `line-${lineSeed++}`,
+          key: nextKey(),
           itemId: line.itemId,
           itemName: line.itemName ?? '',
           salesPrice: line.salesPrice,
           quantity: line.quantity,
           serialNo: line.serialNo ?? '',
+          manualPrice: true,
         })),
       );
+      this.loaded.set(true);
     } catch {
-      await this.router.navigate(['/sales/invoices']);
+      void this.router.navigateByUrl('/sales/invoices', { replaceUrl: true });
     }
   }
 
-  protected addItem(item: Item): void {
-    this.picker.set(null);
-    const existing = this.lines().find((line) => line.itemId === item.id);
-    if (existing) {
-      this.patch(existing.key, { quantity: existing.quantity + 1 });
-      return;
-    }
-    this.lines.update((lines) => [
-      ...lines,
-      {
-        key: `line-${lineSeed++}`,
-        itemId: item.id,
-        itemName: item.name,
-        salesPrice: item.salesPrice,
-        quantity: 1,
-        serialNo: '',
-      },
-    ]);
-    this.receiveAmount.set(this.net());
+  protected priceOf(item: Item): number {
+    return priceFor(item, this.prices());
   }
 
-  protected addBlankLine(): void {
-    this.lines.update((lines) => [
-      ...lines,
-      {
-        key: `line-${lineSeed++}`,
-        itemId: null,
-        itemName: '',
-        salesPrice: 0,
-        quantity: 1,
-        serialNo: '',
-      },
-    ]);
+  protected pickCustomer(value: Key): void {
+    this.repricePending = true;
+    this.customerId.set(value);
   }
 
-  protected setLineItem(key: string, item: Item): void {
-    this.patch(key, { itemId: item.id, itemName: item.name, salesPrice: item.salesPrice });
+  protected onMode(mode: PaymentMode): void {
+    this.paymentMode.set(mode);
+    this.paymentAccountId.set((mode === 'Cash' ? this.state().cashAccounts : this.state().bankAccounts)[0]?.id ?? null);
   }
 
   protected patch(key: string, changes: Partial<EditableLine>): void {
-    this.lines.update((lines) =>
-      lines.map((line) => (line.key === key ? { ...line, ...changes } : line)),
-    );
+    this.lines.update((current) => current.map((line) => (line.key === key ? { ...line, ...changes } : line)));
   }
 
   protected removeLine(key: string): void {
-    this.lines.update((lines) => lines.filter((line) => line.key !== key));
+    this.lines.update((current) => current.filter((candidate) => candidate.key !== key));
   }
 
-  protected onModeChange(mode: string): void {
-    this.paymentMode.set(mode as PaymentMode);
-    this.paymentAccountId.set(this.accounts()[0]?.id ?? null);
+  protected addBlankLine(): void {
+    this.lines.update((current) => [
+      ...current,
+      { key: nextKey(), itemId: null, itemName: '', salesPrice: 0, quantity: 1, serialNo: '', manualPrice: false },
+    ]);
   }
 
-  /**
-   * Prints what is on the form — a proforma while the invoice is still a draft,
-   * the invoice itself once it has a number.
-   */
+  protected addItem(item: Item): void {
+    const existing = this.lines().find((line) => line.itemId === item.id);
+    if (existing) return this.patch(existing.key, { quantity: existing.quantity + 1 });
+    const rate = this.priceOf(item);
+    const net = this.net();
+    this.lines.update((current) => [
+      ...current,
+      { key: nextKey(), itemId: item.id, itemName: item.name, salesPrice: rate, quantity: 1, serialNo: '', manualPrice: false },
+    ]);
+    this.receiveAmount.set(round2(net + rate));
+  }
+
+  /** Prints what is on the form — a proforma while a draft, the invoice once it has a number. */
   protected printPdf(): void {
-    const customer = this.lookups.customers().find((row) => row.id === Number(this.customerId()));
-    const branch = this.lookups.branches().find((row) => row.id === Number(this.branchId()));
-    const employee = this.lookups.employees().find((row) => row.id === Number(this.employeeId()));
-    const due = round2(this.net() - this.receiveAmount());
+    const state = this.state();
+    const customer = this.customer();
+    const branch = state.branches.find((row) => row.id === toId(this.branchId()));
+    const employee = state.employees.find((row) => row.id === toId(this.employeeId()));
     const number = this.documentNo() || 'DRAFT';
-
-    this.print.document({
-      title: this.isEdit() ? 'Sales invoice' : 'Proforma invoice',
+    const lines = this.lines();
+    const discountType = this.discountType();
+    print.document({
+      title: this.isEdit ? 'Sales invoice' : 'Proforma invoice',
       documentNo: number,
-      status: this.isEdit() ? (due > 0.5 ? 'Due' : 'Paid') : 'Not yet posted',
+      status: this.isEdit ? (this.due() > 0.5 ? 'Due' : 'Paid') : 'Not yet posted',
       filename: `invoice-${number}`,
       meta: [
         { label: 'Date', value: prettyDate(this.invoiceDate()) },
@@ -621,10 +533,7 @@ export class SalesFormPage {
         { label: 'Payment', value: this.paymentMode() },
       ],
       parties: [
-        {
-          heading: 'Billed to',
-          lines: [customer?.customerName ?? 'Walk-in customer', customer?.contactNumber],
-        },
+        { heading: 'Billed to', lines: [customer?.customerName ?? 'Walk-in customer', customer?.contactNumber, customer?.address] },
         { heading: 'Notes', lines: [this.remarks()] },
       ],
       section: {
@@ -635,33 +544,27 @@ export class SalesFormPage {
           { key: 'Rate', align: 'right' },
           { key: 'Amount', align: 'right' },
         ],
-        rows: this.lines().map((line) => ({
+        rows: lines.map((line) => ({
           Item: line.itemName,
           Serial: line.serialNo,
           Qty: line.quantity,
           Rate: line.salesPrice,
           Amount: round2(line.salesPrice * line.quantity),
         })),
-        totals: {
-          Qty: this.lines().reduce((total, line) => total + line.quantity, 0),
-          Amount: this.gross(),
-        },
+        totals: { Qty: lines.reduce((total, line) => total + line.quantity, 0), Amount: this.gross() },
       },
       totals: [
         { label: 'Gross', value: currency(this.gross()) },
         {
-          label: `Discount${this.discountType() === 'Percent' ? ` (${this.discount()}%)` : ''}`,
+          label: `Discount${discountType === 'Percent' ? ` (${this.discount()}%)` : ''}`,
           value: `− ${currency(this.discountValue())}`,
         },
-        ...(this.courierCost() ? [{ label: 'Courier', value: currency(this.courierCost()) }] : []),
         { label: 'Net payable', value: currency(this.net()), strong: true },
         { label: 'Received', value: currency(this.receiveAmount()) },
-        { label: 'Due', value: currency(due) },
+        { label: 'Due', value: currency(this.due()) },
       ],
       amountInWords: amountInWords(this.net()),
-      note: this.isEdit()
-        ? this.remarks() || undefined
-        : 'This is not a tax invoice — the sale has not been posted yet.',
+      note: this.isEdit ? this.remarks() || undefined : 'This is not a tax invoice — the sale has not been posted yet.',
       signatures: ['Received by', 'Authorised signature'],
     });
   }
@@ -669,19 +572,17 @@ export class SalesFormPage {
   protected async save(): Promise<void> {
     const details = this.lines().filter((line) => line.itemId && line.quantity > 0);
     if (!details.length) {
-      this.toast.warn('Nothing to post', 'Add at least one line with a quantity.');
+      toast.warn('Nothing to post', 'Add at least one line with a quantity.');
       return;
     }
-
     this.saving.set(true);
     const payload: Partial<SalesEntry> = {
       invoiceDate: this.invoiceDate(),
-      branchId: this.branchId() === null ? null : Number(this.branchId()),
-      customerId: this.customerId() === null ? null : Number(this.customerId()),
-      byEmployeeId: this.employeeId() === null ? null : Number(this.employeeId()),
-      byReferredId: this.referredId() === null ? null : Number(this.referredId()),
-      courierNameId: this.courierNameId() === null ? null : Number(this.courierNameId()),
-      courierCost: this.courierCost(),
+      branchId: toId(this.branchId()),
+      customerId: toId(this.customerId()),
+      byEmployeeId: toId(this.employeeId()),
+      byReferredId: toId(this.referredId()),
+      courierNameId: toId(this.courierNameId()),
       courierCondition: this.courierCondition(),
       details: details.map((line) => ({
         itemId: line.itemId,
@@ -695,21 +596,14 @@ export class SalesFormPage {
       paymentMode: this.paymentMode(),
       paymentAccountId: this.paymentAccountId(),
       remarks: this.remarks(),
-      postBy: 'Aman',
+      postBy: currentUserName(),
     };
-
     try {
-      const id = this.editingId();
-      const saved = id
-        ? await firstValueFrom(this.api.sales.update(id, payload))
-        : await firstValueFrom(this.api.sales.create(payload));
-      this.toast.success(
-        id ? 'Invoice updated' : 'Invoice posted',
-        `${saved.invoiceNo} · ${currency(saved.netAmount)}`,
-      );
-      await this.router.navigate(['/sales/invoices']);
+      const saved = this.editId ? await posApi.sales.update(this.editId, payload) : await posApi.sales.create(payload);
+      toast.success(this.editId ? 'Invoice updated' : 'Invoice posted', `${saved.invoiceNo} · ${currency(saved.netAmount)}`);
+      void this.router.navigateByUrl('/sales/invoices');
     } catch {
-      /* surfaced by the error interceptor */
+      /* surfaced by the transport */
     } finally {
       this.saving.set(false);
     }

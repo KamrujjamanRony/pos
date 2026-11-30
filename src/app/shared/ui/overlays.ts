@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, model } from '@angular/core';
-import { ConfirmService } from '../../core/services/confirm';
-import { ToastService, type ToastTone } from '../../core/services/toast';
-import { UiAutofocus } from '../directives/motion';
+import { Component, ElementRef, afterRenderEffect, computed, effect, input, model, viewChild } from '@angular/core';
+import { confirm, pendingConfirm } from '@/lib/confirm';
+import { watch } from '@/lib/store';
+import { dismissToast, toasts, type ToastTone } from '@/lib/toast';
 import { UiButton } from './button';
 import { IconName, UiIcon } from './icon';
 
@@ -12,27 +12,58 @@ const TOAST_STYLE: Record<ToastTone, { icon: IconName; ring: string; chip: strin
   info: { icon: 'info', ring: 'border-l-info', chip: 'bg-info-soft text-info' },
 };
 
-/** Stacked toasts in the corner. Mounted once, by the shell. */
+/**
+ * Keeps an overlay above any open modal <dialog>. A dialog lives in the
+ * browser's top layer, which no z-index can beat, so the overlay joins the top
+ * layer too. It re-enters only when a dialog has opened since it was last
+ * shown: leaving the top layer hides it for a frame and restarts every child
+ * animation, which made stacked toasts flash each time one came or went.
+ */
+function topLayer(element: () => HTMLElement | undefined, active: () => boolean, version: () => unknown): void {
+  let shownOver = -1;
+  afterRenderEffect(() => {
+    version();
+    const node = element();
+    const on = active();
+    if (!node || typeof node.showPopover !== 'function') return;
+    try {
+      const open = node.matches(':popover-open');
+      if (!on) {
+        if (open) node.hidePopover();
+        shownOver = -1;
+        return;
+      }
+      const dialogs = document.querySelectorAll('dialog[open]').length;
+      if (open && dialogs <= shownOver) return;
+      if (open) node.hidePopover();
+      node.showPopover();
+      shownOver = dialogs;
+    } catch {
+      /* popover unsupported — the z-index still applies */
+    }
+  });
+}
+
+/** Resets the user-agent [popover] box so utility classes position it. */
+const POPOVER_RESET = 'm-0 max-h-none max-w-none overflow-visible border-0 bg-transparent text-inherit';
+
+/** Stacked toasts in the corner. Mounted once, by the root component. */
 @Component({
   selector: 'ui-toast-host',
   imports: [UiIcon],
   template: `
-    <div
-      class="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-end gap-2 p-4 sm:top-0 sm:bottom-auto"
-      role="region"
-      aria-label="Notifications"
-    >
-      @for (toast of toasts(); track toast.id) {
+    <div #region popover="manual" [class]="regionClass" role="region" aria-label="Notifications">
+      @for (toast of list(); track toast.id) {
         <output
-          class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line border-l-4 bg-surface p-3.5 shadow-float"
-          [class]="style(toast.tone).ring"
+          [class]="'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-l-4 border-line bg-surface p-3.5 shadow-float ' + style(toast.tone).ring"
           [attr.aria-live]="toast.tone === 'error' ? 'assertive' : 'polite'"
-          style="animation: toast-in 0.4s var(--ease-spring) both"
+          [style.animation]="
+            toast.leaving
+              ? 'toast-out 0.22s cubic-bezier(0.4, 0, 1, 1) both'
+              : 'toast-in 0.45s var(--ease-out-expo) both'
+          "
         >
-          <span
-            class="grid size-7 shrink-0 place-items-center rounded-lg"
-            [class]="style(toast.tone).chip"
-          >
+          <span [class]="'grid size-7 shrink-0 place-items-center rounded-lg ' + style(toast.tone).chip">
             <ui-icon [name]="style(toast.tone).icon" [size]="15" />
           </span>
           <div class="min-w-0 flex-1">
@@ -55,86 +86,103 @@ const TOAST_STYLE: Record<ToastTone, { icon: IconName; ring: string; chip: strin
   `,
 })
 export class UiToastHost {
-  private readonly service = inject(ToastService);
-  protected readonly toasts = this.service.toasts;
+  protected readonly list = watch(toasts);
+  private readonly region = viewChild<ElementRef<HTMLElement>>('region');
+  protected readonly regionClass = `${POPOVER_RESET} pointer-events-none fixed inset-x-0 top-auto bottom-0 z-[100] h-auto w-auto flex flex-col items-end gap-2 p-4 sm:top-0 sm:bottom-auto`;
+
+  constructor() {
+    topLayer(
+      () => this.region()?.nativeElement,
+      () => this.list().length > 0,
+      () => this.list(),
+    );
+  }
 
   protected style(tone: ToastTone) {
     return TOAST_STYLE[tone];
   }
 
   protected dismiss(id: number): void {
-    this.service.dismiss(id);
+    dismissToast(id);
   }
 }
 
-/** Renders whatever `ConfirmService` is currently asking. */
+/** Renders whatever `confirm.ask()` is currently asking. */
 @Component({
   selector: 'ui-confirm-host',
-  imports: [UiAutofocus, UiButton, UiIcon],
+  imports: [UiButton, UiIcon],
   template: `
-    @if (request(); as pending) {
-      <!-- The backdrop is presentational; the dialog role belongs on the panel. -->
-      <div
-        class="animate-fade fixed inset-0 z-[110] grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
-        (click)="answer(false)"
-      >
+    <div #layer popover="manual" [hidden]="!pending()" [class]="pending() ? layerClass : ''" (click)="answer(false)">
+      @if (pending(); as request) {
         <div
-          uiAutofocus
+          #panel
           tabindex="-1"
           class="animate-pop w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-float outline-none"
           role="alertdialog"
           aria-modal="true"
-          [attr.aria-labelledby]="titleId"
-          [attr.aria-describedby]="messageId"
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-message"
           (click)="$event.stopPropagation()"
         >
           <div class="flex items-start gap-3.5">
             <span
-              class="grid size-10 shrink-0 place-items-center rounded-xl"
-              [class]="pending.tone === 'danger' ? 'bg-neg-soft text-neg' : 'bg-brand-soft text-brand-text'"
+              [class]="
+                'grid size-10 shrink-0 place-items-center rounded-xl ' +
+                (request.tone === 'danger' ? 'bg-neg-soft text-neg' : 'bg-brand-soft text-brand-text')
+              "
             >
-              <ui-icon [name]="pending.tone === 'danger' ? 'alert' : 'info'" [size]="19" />
+              <ui-icon [name]="request.tone === 'danger' ? 'alert' : 'info'" [size]="19" />
             </span>
             <div class="min-w-0">
-              <h2 [id]="titleId" class="text-[15px] font-semibold text-ink">{{ pending.title }}</h2>
-              <p [id]="messageId" class="mt-1 text-[13px] leading-relaxed text-muted">
-                {{ pending.message }}
-              </p>
+              <h2 id="confirm-title" class="text-[15px] font-semibold text-ink">{{ request.title }}</h2>
+              <p id="confirm-message" class="mt-1 text-[13px] leading-relaxed text-muted">{{ request.message }}</p>
             </div>
           </div>
           <div class="mt-5 flex justify-end gap-2">
-            <ui-button variant="ghost" (pressed)="answer(false)">
-              {{ pending.cancelLabel }}
-            </ui-button>
-            <ui-button
-              [variant]="pending.tone === 'danger' ? 'danger' : 'primary'"
-              (pressed)="answer(true)"
-            >
-              {{ pending.confirmLabel }}
+            <ui-button variant="ghost" (pressed)="answer(false)">{{ request.cancelLabel }}</ui-button>
+            <ui-button [variant]="request.tone === 'danger' ? 'danger' : 'primary'" (pressed)="answer(true)">
+              {{ request.confirmLabel }}
             </ui-button>
           </div>
         </div>
-      </div>
-    }
+      }
+    </div>
   `,
-  host: {
-    '(document:keydown.escape)': 'onEscape()',
-  },
 })
 export class UiConfirmHost {
-  private readonly service = inject(ConfirmService);
-  protected readonly request = this.service.pending;
+  protected readonly pending = watch(pendingConfirm);
+  private readonly layer = viewChild<ElementRef<HTMLElement>>('layer');
+  private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  protected readonly layerClass = `${POPOVER_RESET} animate-fade fixed inset-0 z-[110] grid h-dvh w-dvw place-items-center bg-black/55 p-4`;
 
-  protected readonly titleId = 'confirm-title';
-  protected readonly messageId = 'confirm-message';
+  constructor() {
+    topLayer(
+      () => this.layer()?.nativeElement,
+      () => !!this.pending(),
+      () => this.pending(),
+    );
 
-  protected answer(value: boolean): void {
-    this.service.answer(value);
+    effect((onCleanup) => {
+      if (!this.pending()) return;
+      const previous = document.activeElement as HTMLElement | null;
+      requestAnimationFrame(() => this.panel()?.nativeElement.focus({ preventScroll: true }));
+      // Escape means "no" — the same as Cancel and as clicking the backdrop.
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          confirm.answer(false);
+        }
+      };
+      document.addEventListener('keydown', onKey, true);
+      onCleanup(() => {
+        document.removeEventListener('keydown', onKey, true);
+        previous?.focus?.({ preventScroll: true });
+      });
+    });
   }
 
-  /** Escape means "no" — the same as Cancel and as clicking the backdrop. */
-  protected onEscape(): void {
-    if (this.request()) this.answer(false);
+  protected answer(value: boolean): void {
+    confirm.answer(value);
   }
 }
 
@@ -164,7 +212,7 @@ export interface SegmentOption<T> {
         <button
           type="button"
           role="tab"
-          class="relative z-10 inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors"
+          class="relative z-10 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition-colors"
           [class]="option.value === value() ? 'text-ink' : 'text-muted hover:text-ink'"
           [attr.aria-selected]="option.value === value()"
           [attr.tabindex]="option.value === value() ? null : -1"

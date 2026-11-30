@@ -68,6 +68,7 @@ const MAX_HEIGHT = 340;
         #trigger
         role="combobox"
         [attr.id]="inputId()"
+        [attr.aria-label]="ariaLabel()"
         class="ctl flex items-center gap-2 text-left"
         [class.ctl-sm]="compact()"
         [class.pr-14]="showClear()"
@@ -197,6 +198,9 @@ export class UiCombobox<T> {
   /** Opens upward — for comboboxes near the bottom of a panel. */
   readonly dropUp = input(false);
 
+  /** An "add an item" picker: it only reports the pick through (selected) and stays empty. */
+  readonly action = input(false);
+  readonly ariaLabel = input<string | null>(null);
   readonly selected = output<T>();
 
   protected readonly listId = `combobox-${Math.random().toString(36).slice(2, 9)}`;
@@ -379,7 +383,7 @@ export class UiCombobox<T> {
   }
 
   protected choose(option: T): void {
-    this.value.set(this.keyOf()(option));
+    if (!this.action()) this.value.set(this.keyOf()(option));
     this.selected.emit(option);
     this.closeAndReturnFocus();
   }

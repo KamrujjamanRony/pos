@@ -8,7 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { money, prettyDate, qty } from '../../core/util/format';
+import { money, prettyDate, qty } from '@/lib/format';
 import { UiIcon } from './icon';
 import { UiEmpty, UiSkeleton, type Tone } from './primitives';
 
@@ -26,6 +26,8 @@ export interface Column<T> {
   /** Secondary line rendered under the main value. */
   sub?: (row: T) => string | null | undefined;
   tone?: (row: T) => Tone;
+  /** Text shown in place of the raw value, which still drives sorting. */
+  display?: (row: T) => string;
   /** Hide below the `md` breakpoint to keep phone layouts readable. */
   hideOnMobile?: boolean;
 }
@@ -56,7 +58,7 @@ type SortDirection = 'asc' | 'desc';
                   @if (column.sortable !== false) {
                     <button
                       type="button"
-                      class="inline-flex items-center gap-1 rounded transition hover:text-ink"
+                      class="inline-flex items-center gap-1 rounded uppercase transition hover:text-ink"
                       [class.text-brand-text]="sortKey() === column.key"
                       (click)="toggleSort(column.key)"
                     >
@@ -75,7 +77,7 @@ type SortDirection = 'asc' | 'desc';
                 </th>
               }
               @if (actions()) {
-                <th scope="col" class="w-px px-4 py-3 text-right text-[11px] font-semibold tracking-wider text-faint uppercase">
+                <th scope="col" class="w-px px-4 py-3 text-right">
                   <span class="sr-only">Actions</span>
                 </th>
               }
@@ -91,36 +93,37 @@ type SortDirection = 'asc' | 'desc';
                   [class.cursor-pointer]="clickable()"
                   [attr.tabindex]="clickable() ? 0 : null"
                   (click)="clickable() && rowClick.emit(row)"
-                  (keydown.enter)="clickable() && rowClick.emit(row)"
+                  (keydown.enter)="clickable() && activateRow($event, row)"
                   (keydown.space)="clickable() && activateRow($event, row)"
                 >
                   @for (column of columns(); track column.key) {
                     <td [class]="cellClass(column)">
+                      @let raw = column.value(row);
                       @switch (column.kind ?? 'text') {
                         @case ('badge') {
-                          <span [class]="badgeClass(column.tone?.(row) ?? 'neutral')">
-                            {{ column.value(row) }}
-                          </span>
+                          <span [class]="badgeClass(column.tone?.(row) ?? 'neutral')">{{ column.display ? column.display(row) : raw }}</span>
                         }
                         @case ('money') {
-                          <span class="num font-medium">{{ money(num(column.value(row))) }}</span>
+                          @if (raw !== '') {
+                            <span class="num font-medium">{{ money(num(raw)) }}</span>
+                          }
                         }
                         @case ('number') {
-                          <span class="num">{{ qty(num(column.value(row))) }}</span>
+                          @if (raw !== '') {
+                            <span class="num">{{ qty(num(raw)) }}</span>
+                          }
                         }
                         @case ('date') {
-                          <span class="whitespace-nowrap text-muted">{{ date(text(column.value(row))) }}</span>
+                          <span class="whitespace-nowrap text-muted">{{ date(text(raw)) }}</span>
                         }
                         @case ('mono') {
-                          <span class="font-mono text-[12.5px] tracking-tight text-brand-text">
-                            {{ column.value(row) }}
-                          </span>
+                          <span class="font-mono text-[12.5px] tracking-tight text-brand-text">{{ raw }}</span>
                         }
                         @case ('strong') {
-                          <span class="font-medium text-ink">{{ column.value(row) }}</span>
+                          <span class="font-medium text-ink">{{ column.display ? column.display(row) : raw }}</span>
                         }
                         @default {
-                          {{ column.value(row) }}
+                          {{ column.display ? column.display(row) : raw }}
                         }
                       }
                       @if (column.sub?.(row); as subtitle) {
@@ -147,6 +150,8 @@ type SortDirection = 'asc' | 'desc';
         <div class="p-4">
           <ui-skeleton [count]="6" [height]="44" />
         </div>
+      } @else if (error() && !rows().length) {
+        <ui-empty title="Could not load this list" [message]="error() ?? ''" icon="alert" />
       } @else if (!rows().length) {
         <ui-empty [title]="emptyTitle()" [message]="emptyMessage()" [icon]="'inbox'">
           <ng-content select="[empty-action]" />
@@ -206,6 +211,8 @@ export class UiTable<T> {
   readonly rows = input.required<readonly T[]>();
   readonly columns = input.required<readonly Column<T>[]>();
   readonly loading = input(false);
+  /** Why the rows could not be loaded; shown instead of the "nothing here" state. */
+  readonly error = input<string | null>(null);
   readonly clickable = input(false);
   readonly pageSize = input(12);
   readonly emptyTitle = input('No records found');
@@ -286,6 +293,7 @@ export class UiTable<T> {
 
   /** Space activates a focused row, as it would on a button. */
   protected activateRow(event: Event, row: T): void {
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     this.rowClick.emit(row);
   }

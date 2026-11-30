@@ -1,10 +1,12 @@
 {
-  "name": "pos",
+  "name": "pos-biopro",
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
+    "start:live": "ng serve -c live-api",
     "build": "ng build",
+    "build:dev": "ng build -c development",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

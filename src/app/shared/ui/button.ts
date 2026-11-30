@@ -1,18 +1,23 @@
 import { Component, computed, input, output } from '@angular/core';
+import { access, activeMenu, allows, menuNamed, type Action } from '@/lib/permissions';
+import { watch } from '@/lib/store';
 import { UiRipple } from '../directives/motion';
 import { IconName, UiIcon } from './icon';
 
 export type ButtonVariant = 'primary' | 'soft' | 'ghost' | 'outline' | 'danger' | 'success';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
 
+// No hover translate: a control that moves away from the pointer un-hovers
+// itself and jitters at its edge. Hover feedback is colour and shadow only.
 const BASE =
   'relative inline-flex items-center justify-center gap-2 font-medium whitespace-nowrap select-none ' +
-  'rounded-xl transition-[transform,box-shadow,background-color,color,border-color] duration-200 ' +
+  'rounded-xl transition-[transform,box-shadow,background-color,color,border-color,filter] duration-200 ' +
   'active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 cursor-pointer';
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'text-white bg-linear-to-br from-brand to-accent shadow-glow hover:brightness-110 hover:-translate-y-px',
+    'text-white bg-linear-to-br from-brand to-accent shadow-glow hover:brightness-110 ' +
+    'hover:shadow-[0_10px_34px_-8px_color-mix(in_oklab,var(--c-brand)_62%,transparent)]',
   soft: 'bg-brand-soft text-brand-text hover:bg-brand/15 border border-transparent',
   ghost: 'text-muted hover:text-ink hover:bg-surface-2',
   outline: 'border border-line-strong text-ink bg-surface hover:bg-surface-2 hover:border-brand/50',
@@ -36,6 +41,7 @@ export function buttonClass(variant: ButtonVariant = 'soft', size: ButtonSize = 
   selector: 'ui-button',
   imports: [UiIcon, UiRipple],
   template: `
+    @if (permitted()) {
     <button
       [uiRipple]="rippleColor()"
       [class]="classes()"
@@ -58,6 +64,7 @@ export function buttonClass(variant: ButtonVariant = 'soft', size: ButtonSize = 
         <ui-icon [name]="glyph" [size]="16" />
       }
     </button>
+    }
   `,
   host: { class: 'contents' },
 })
@@ -72,7 +79,23 @@ export class UiButton {
   readonly block = input(false);
   readonly ariaLabel = input<string | null>(null);
 
+  /**
+   * The permission this control needs. The button is not rendered when the
+   * signed-in user lacks it on `canMenu`, or on the current screen's menu.
+   */
+  readonly can = input<Exclude<Action, 'view'> | null>(null);
+  readonly canMenu = input<string | null>(null);
+
   readonly pressed = output<MouseEvent>();
+
+  private readonly grants = watch(access);
+  private readonly screenMenu = watch(activeMenu);
+  protected readonly permitted = computed(() => {
+    const action = this.can();
+    if (!action) return true;
+    const menu = this.canMenu() ? menuNamed(this.canMenu()) : this.screenMenu();
+    return allows(this.grants(), menu, action);
+  });
 
   protected readonly classes = computed(
     () => `${buttonClass(this.variant(), this.size())} ${this.block() ? 'w-full' : ''}`,

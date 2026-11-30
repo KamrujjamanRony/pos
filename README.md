@@ -1,34 +1,23 @@
-# SuperSoft POS
+# BioPro POS
 
-A point-of-sale and back-office workspace for multi-branch retail, built on Angular 22
-(standalone, zoneless, signals throughout) and Tailwind CSS v4. Every screen maps onto an
-endpoint documented in the `POS API` Postman collection.
+Sales, purchasing, inventory, receivables, loans, expenses and reporting for a hospital
+equipment and reagent supplier, built on Angular 22 (standalone, zoneless, signals throughout)
+and Tailwind CSS v4. It talks to the live POS API and is kept screen-for-screen identical to
+the Next.js build in `../pos-biopro-next`.
 
 ## Running it
 
 ```bash
 npm install
-npm start          # http://localhost:4200
-npm run build      # production bundle
-npm test           # vitest — mock-backend contract + screen smoke tests
+npm start          # http://localhost:4200 — /api is proxied to the POS API (proxy.conf.json)
+npm run build      # production bundle in dist/pos-biopro/browser
+npm test           # vitest unit tests
 ```
 
-### Demo mode
-
-`src/environments/environment.ts` ships with `useMockBackend: true`. An HTTP interceptor
-(`core/http/mock-backend.ts`) answers every documented route from a deterministic in-memory
-book — 36 items, 25 customers, 10 suppliers, 3 branches and ~90 days of trading — so the whole
-app is explorable without the server running. Sign in with **Aman / 123455.**, or with any
-credentials, or take the guest token.
-
-Point it at the real API by flipping two values:
-
-```ts
-apiBaseUrl: 'https://localhost:7057/p',
-useMockBackend: false,
-```
-
-Nothing else changes: the mock only ever sits at the end of the interceptor chain.
+The browser only ever calls this site's own `/api` path. `ng serve` forwards it through
+`proxy.conf.json`; in production IIS forwards it (`public/web.config`, which needs
+Application Request Routing with its proxy enabled), so the API's address never reaches the
+browser. Sign in with your account, or take the read-only guest token.
 
 ## What is in it
 
@@ -37,8 +26,10 @@ Nothing else changes: the mock only ever sits at the end of the interceptor chai
 | **Trading**   | POS terminal, sales invoices (+ editor), sales returns, courier board, purchase entries (+ editor), purchase returns                     |
 | **Inventory** | Stock balance, stock ledger, stock transfers, opening stock                                                                              |
 | **Catalogue** | Items, categories, units, brands, origins                                                                                                |
-| **Parties**   | Customers, customer openings, areas, referral sources, suppliers                                                                         |
-| **Money**     | Receipts, payments, customer ledger, supplier ledger, cash book, cash in hand, cash at bank, fund transfers                              |
+| **Parties**   | Customers, customer openings, customer price lists, areas, referral sources, suppliers |
+| **Money**     | Receipts, payments, customer ledger, supplier ledger, cash book, cash in hand, bank entry, fund transfers, deposits & withdrawals |
+| **Loans**     | Loan vouchers, loan balance, loan ledger, loan parties |
+| **Expenses**  | Expense report, expense names, expense heads |
 | **Insight**   | Dashboard, daily sales, gross profit, top items, staff & referral performance                                                            |
 | **Admin**     | Employees (multipart, with documents), departments, branches, couriers, users & access, menu registry, image gallery, workspace settings |
 
@@ -50,24 +41,27 @@ bank, and post — with the invoice number coming straight back from the API.
 
 ```
 src/app/
-  core/
-    models/       every request and response shape from the collection
-    services/     Api (transport + envelope), PosApi (typed facade over all endpoints),
-                  Lookups (session-cached master data), ListStore, Print, toast, theme, confirm
-    auth/         session, guards
-    http/         auth / progress / error interceptors, and the in-memory backend
-    util/         formatting, dates, CSV export, the print/PDF engine
-  layout/         shell, sidebar, topbar, ⌘K command palette
-  shared/         the UI kit — table, modal, combobox, charts, stat tiles, filter bar…
+  core/lib/       framework-free TypeScript shared with the Next.js build: the transport
+                  (api.ts — envelope, errors, token renewal and replay), auth and session,
+                  token-refresh, models, response adapters (normalize.ts), the typed endpoint
+                  facade (pos-api.ts), session-cached lookups, live refresh, print engine,
+                  formatting, toasts and confirmations
+  layout/         shell, sidebar, topbar, ⌘K command palette, navigation and access filtering
+  shared/         the UI kit — table, modal, combobox, charts, stat tiles, number input, filter bar…
   features/       one folder per module
 ```
+
+`core/lib` holds plain stores (`createStore`); `watch(store)` turns one into a signal for a
+template, and `ListStore` is the loading/rows/error triple every list screen uses. Open screens
+re-read their data every 30 seconds while the tab is visible (`live-refresh.ts`), so lists show
+what other users post.
 
 Three things keep ~40 screens from turning into ~40 copies of the same file:
 
 - **`CrudEndpoint`** captures the `POST /X`, `POST /X/Search`, `GET|PUT|DELETE /X/{id}` shape
   the API repeats for every resource.
-- **`MasterPage`** is one component driven by route `data`, serving all nine "name only"
-  endpoints (Branch, CourierName, Department, Category, Unit, Origin, Brand, Area, Referred).
+- **`MasterPage`** is one component driven by route `data`, serving Branch, CourierName and
+  Department; the other "name only" lists are edited behind a passcode from the screens that use them.
   `CashAccountsPage` and `PartyLedgerPage` do the same trick for their two variants each.
 - **`UiTable`** owns sorting, paging, loading, empty states and the row-action slot.
 
@@ -87,8 +81,8 @@ dialog — no export server, no PDF library in the bundle.
 - **Receipts.** The POS terminal prints an 80mm thermal receipt straight after a sale, or the same
   sale as an A4 invoice.
 
-`core/util/print.ts` composes a standalone HTML document — its own stylesheet, `@page` box and
-column alignment, nothing inherited from the app — and `PrintService` prints it from a hidden
+`core/lib/print.ts` composes a standalone HTML document — its own stylesheet, `@page` box and
+column alignment, nothing inherited from the app — and `print-service.ts` prints it from a hidden
 iframe, so the app keeps its state and no popup is blocked. The letterhead (business name,
 address, phone, email, footer note) is editable in **Workspace settings** and stored per browser.
 
@@ -109,11 +103,4 @@ from the platform), live regions for toasts, and no nested interactive elements.
 
 ## Testing
 
-`npm test` runs three suites:
-
-- **`core/http/mock-backend.spec.ts`** — the contract the UI depends on: login, master CRUD,
-  invoice numbering and derived totals, stock reflecting a sale, the cash-book balance identity,
-  outstanding-invoice filtering, report windowing, 404s.
-- **`core/util/print.spec.ts`** — what a bad printed page would fail: escaped values, aligned
-  number columns, a totals row under the right heading, the page box, and the amount in words.
-- **`app.spec.ts`** — renders the heaviest screens and signs in end to end through Signal Forms.
+`npm test` runs the vitest unit tests (`*.spec.ts` next to the code they cover).

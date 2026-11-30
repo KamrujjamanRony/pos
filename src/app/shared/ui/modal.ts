@@ -6,6 +6,8 @@ import {
   input,
   model,
   output,
+  signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { UiIcon } from './icon';
@@ -17,10 +19,20 @@ const SIZES = {
   xl: 'max-w-6xl',
 } as const;
 
+/** Longest exit animation in styles.css; the fallback if `animationend` never fires. */
+const EXIT_MS = 240;
+
+const reducedMotion = () =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /**
  * Dialog built on the native `<dialog>` element, so focus trapping, the
- * backdrop and Escape-to-close come from the platform rather than from us.
+ * backdrop, Escape-to-close and focus return come from the platform.
  * `variant="drawer"` slides in from the right for record detail panels.
+ *
+ * Closing plays an exit animation first: the dialog is marked `data-closing`,
+ * and `close()` runs once the panel has animated out. Footer buttons go in an
+ * element marked `modal-footer`; with none, the footer bar is not drawn.
  */
 @Component({
   selector: 'ui-modal',
@@ -28,14 +40,14 @@ const SIZES = {
   template: `
     <dialog
       #dialog
-      class="m-0 max-h-none max-w-none bg-transparent p-0 text-ink"
       [class]="shellClass()"
       [attr.aria-label]="heading()"
+      [attr.data-closing]="closing() || null"
       (cancel)="onCancel($event)"
-      (close)="open.set(false)"
+      (pointerdown)="pressedBackdrop = $event.target === dialog"
       (click)="onBackdropClick($event)"
     >
-      <div [class]="panelClass()" (click)="$event.stopPropagation()">
+      <div #panel [class]="panelClass()" [hidden]="!mounted()">
         <header class="flex items-start gap-3 border-b border-line px-5 py-4">
           <div class="min-w-0 flex-1">
             <h2 class="truncate text-[15px] font-semibold text-ink">{{ heading() }}</h2>
@@ -45,7 +57,7 @@ const SIZES = {
           </div>
           <button
             type="button"
-            class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-surface-2 hover:text-ink"
+            class="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-ink"
             aria-label="Close dialog"
             (click)="close()"
           >
@@ -57,33 +69,11 @@ const SIZES = {
           <ng-content />
         </div>
 
-        <footer class="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3.5">
-          <ng-content select="[modal-footer]" />
-        </footer>
+        <footer
+          class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface-2/50 px-5 py-3.5 empty:hidden"
+        ><ng-content select="[modal-footer]" /></footer>
       </div>
     </dialog>
-  `,
-  styles: `
-    /* The layout classes above set \`display\` on the dialog, and a Tailwind
-       utility out-ranks the user-agent \`dialog:not([open]) { display: none }\`
-       rule — without this a closed dialog stays painted over the page and no
-       amount of \`.close()\` makes it go away. Component styles are unlayered,
-       so they win over Tailwind's \`@layer utilities\` whatever it emits. */
-    dialog:not([open]) {
-      display: none;
-    }
-
-    dialog[open] > div {
-      animation: pop 0.34s var(--ease-spring) both;
-    }
-    dialog.drawer[open] > div {
-      animation: slide-left 0.4s var(--ease-out-expo) both;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      dialog[open] > div {
-        animation: none;
-      }
-    }
   `,
   host: { class: 'contents' },
 })
@@ -95,34 +85,77 @@ export class UiModal {
   readonly variant = input<'center' | 'drawer'>('center');
   readonly dismissable = input(true);
 
+  /** The user asked to close it (close button, Escape, backdrop). */
   readonly dismissed = output<void>();
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly panel = viewChild.required<ElementRef<HTMLDivElement>>('panel');
+
+  protected readonly mounted = signal(false);
+  protected readonly closing = signal(false);
+  /** Where the current press started: a drag that ends on the backdrop is not a backdrop click. */
+  protected pressedBackdrop = false;
 
   protected readonly shellClass = computed(() => {
-    // Only advertise the click-to-dismiss affordance when it actually dismisses.
-    const backdrop = this.dismissable() ? 'backdrop:cursor-pointer' : '';
+    const base = 'm-0 max-h-none max-w-none overflow-hidden overscroll-contain bg-transparent p-0 text-ink';
     return this.variant() === 'drawer'
-      ? `drawer fixed inset-y-0 right-0 left-auto h-dvh w-full ${backdrop}`
-      : `fixed inset-0 grid h-dvh w-dvw place-items-center p-4 ${backdrop}`;
+      ? `${base} drawer fixed inset-0 flex h-full w-full justify-end`
+      : `${base} fixed inset-0 grid h-full w-full place-items-center p-3 sm:p-4`;
   });
 
   protected readonly panelClass = computed(() => {
-    const shared = 'flex flex-col bg-surface shadow-float ring-1 ring-line';
+    const shared = 'modal-panel flex flex-col bg-surface shadow-float ring-1 ring-line';
     return this.variant() === 'drawer'
-      ? `${shared} ml-auto h-dvh w-full ${SIZES[this.size()]} rounded-l-2xl`
-      : `${shared} max-h-[88dvh] w-full ${SIZES[this.size()]} rounded-2xl`;
+      ? `${shared} h-full w-full ${SIZES[this.size()]} rounded-l-2xl`
+      : `${shared} max-h-[calc(100dvh-1.5rem)] w-full ${SIZES[this.size()]} rounded-2xl sm:max-h-[88dvh]`;
   });
 
   constructor() {
-    effect(() => {
+    effect((onCleanup) => {
+      const open = this.open();
       const element = this.dialog().nativeElement;
-      if (this.open()) {
-        if (!element.open) element.showModal();
-      } else if (element.open) {
-        element.close();
-      }
+      untracked(() => {
+        if (open) {
+          this.closing.set(false);
+          this.mounted.set(true);
+          if (!element.open) {
+            element.showModal();
+            // showModal() focuses the first focusable control (the close button);
+            // a field marked data-autofocus is the better starting point.
+            requestAnimationFrame(() =>
+              element.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }),
+            );
+          }
+          return;
+        }
+        if (!element.open) return;
+
+        const finish = () => {
+          if (element.open) element.close();
+          this.closing.set(false);
+          this.mounted.set(false);
+        };
+        if (reducedMotion()) return finish();
+
+        this.closing.set(true);
+        const target = this.panel().nativeElement;
+        const timer = window.setTimeout(finish, EXIT_MS + 60);
+        const onEnd = (event: AnimationEvent) => {
+          if (event.target === target) finish();
+        };
+        target.addEventListener('animationend', onEnd);
+        onCleanup(() => {
+          window.clearTimeout(timer);
+          target.removeEventListener('animationend', onEnd);
+        });
+      });
     });
+  }
+
+  ngOnDestroy(): void {
+    // Closing on destroy keeps a hidden route from holding the top layer.
+    const element = this.dialog().nativeElement;
+    if (element.open) element.close();
   }
 
   close(): void {
@@ -132,15 +165,15 @@ export class UiModal {
 
   /** Escape and the platform's own dismiss gesture both land here first. */
   protected onCancel(event: Event): void {
-    if (!this.dismissable()) {
-      event.preventDefault();
-      return;
-    }
-    this.dismissed.emit();
+    event.preventDefault();
+    if (this.dismissable()) this.close();
   }
 
   protected onBackdropClick(event: MouseEvent): void {
-    // The click target is the <dialog> itself only when the backdrop was hit.
-    if (this.dismissable() && event.target === this.dialog().nativeElement) this.close();
+    // The target is the <dialog> itself only when the backdrop was hit, and
+    // only a press that also started there counts — not a text-selection drag.
+    const hit = event.target === this.dialog().nativeElement && this.pressedBackdrop;
+    this.pressedBackdrop = false;
+    if (this.dismissable() && hit && !this.closing()) this.close();
   }
 }

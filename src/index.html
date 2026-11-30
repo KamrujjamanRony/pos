@@ -2,15 +2,16 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>SuperSoft POS — Retail operations</title>
+    <title>BioPro POS</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f5f6fb" />
     <meta
       name="description"
-      content="SuperSoft POS — point of sale, inventory, receivables and reporting for multi-branch retail."
+      content="BioPro POS — sales, purchasing, inventory, receivables, loans and reporting for a hospital equipment and reagent supplier."
     />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" href="favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20,12 +21,10 @@
     <script>
       // Paint the stored theme before first render so there is no flash.
       try {
-        const stored = localStorage.getItem('supersoft-pos.theme') || 'system';
-        const dark =
-          stored === 'dark' ||
-          (stored === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', dark);
-      } catch (_) {}
+        var s = localStorage.getItem('biopro-pos.theme') || 'system';
+        var d = s === 'dark' || (s !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', d);
+      } catch (e) {}
     </script>
   </head>
   <body>

@@ -3,7 +3,7 @@ import { IconName, UiIcon } from './icon';
 
 export type Tone = 'brand' | 'pos' | 'neg' | 'warn' | 'info' | 'neutral';
 
-const BADGE_TONES: Record<Tone, string> = {
+export const BADGE_TONES: Record<Tone, string> = {
   brand: 'bg-brand-soft text-brand-text',
   pos: 'bg-pos-soft text-pos',
   neg: 'bg-neg-soft text-neg',
@@ -192,4 +192,19 @@ export class UiField {
   readonly hint = input('');
   readonly error = input('');
   readonly required = input(false);
+}
+
+/** Small summary tile: a label over a number, used above list screens. */
+@Component({
+  selector: 'ui-tile',
+  template: `
+    <p class="text-[12px] text-muted">{{ label() }}</p>
+    <p class="num mt-1 text-[19px] font-semibold text-ink">{{ value() }}</p>
+  `,
+  host: { class: 'surface-card stagger block p-3.5', '[style.--i]': 'index()' },
+})
+export class UiTile {
+  readonly label = input.required<string>();
+  readonly value = input.required<string>();
+  readonly index = input(0);
 }

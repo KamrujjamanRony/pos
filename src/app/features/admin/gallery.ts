@@ -1,40 +1,32 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import type { GalleryImage } from '../../core/models';
-import { Api } from '../../core/services/api';
-import { ConfirmService } from '../../core/services/confirm';
-import { ListStore } from '../../core/services/list-store';
-import { PosApi } from '../../core/services/pos-api';
-import { PrintService } from '../../core/services/print';
-import { ToastService } from '../../core/services/toast';
-import { hueOf, initials, prettyDate } from '../../core/util/format';
-import { UiButton } from '../../shared/ui/button';
-import { UiFilterBar } from '../../shared/ui/filter-bar';
-import { UiIcon } from '../../shared/ui/icon';
-import { UiModal } from '../../shared/ui/modal';
-import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../shared/ui/primitives';
+import { Component, computed, effect, signal } from '@angular/core';
+import { api } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { hueOf, initials, prettyDate } from '@/lib/format';
+import type { GalleryImage } from '@/lib/models';
+import { posApi } from '@/lib/pos-api';
+import { print } from '@/lib/print-service';
+import { toast } from '@/lib/toast';
+import { ListStore } from '@/lib/use-list';
+import { UiButton } from '@/ui/button';
+import { UiFilterBar } from '@/ui/filter-bar';
+import { UiModal } from '@/ui/modal';
+import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '@/ui/primitives';
+
+function swatch(seed: string): string {
+  const hue = hueOf(seed);
+  return `linear-gradient(135deg, oklch(0.6 0.15 ${hue}), oklch(0.45 0.18 ${(hue + 55) % 360}))`;
+}
+
+const FILE_INPUT =
+  'ctl h-auto py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-brand-text';
 
 @Component({
   selector: 'app-gallery',
-  imports: [
-    UiPageHeader,
-    UiFilterBar,
-    UiButton,
-    UiModal,
-    UiField,
-    UiBadge,
-    UiIcon,
-    UiEmpty,
-    UiSkeleton,
-  ],
+  imports: [UiButton, UiFilterBar, UiModal, UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton],
   template: `
     <div class="space-y-4">
-      <ui-page-header
-        icon="image"
-        title="Image gallery"
-        subtitle="Banners, promos and product artwork the storefront pulls from."
-      >
-        <ui-button variant="primary" icon="plus" (pressed)="openCreate()">Upload image</ui-button>
+      <ui-page-header icon="image" title="Image gallery" subtitle="Banners, brochures and product artwork the storefront pulls from.">
+        <ui-button can="create" variant="primary" icon="plus" (pressed)="openEditor(null)">Upload image</ui-button>
       </ui-page-header>
 
       <ui-filter-bar
@@ -42,20 +34,15 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../share
         [exportable]="false"
         searchLabel="Find an image"
         placeholder="Type or description…"
-        (refresh)="reload()"
-        (printed)="printPdf()"
+        (refresh)="load()"
+        (printed)="printReport()"
       >
         <div class="w-44">
           <label class="mb-1.5 block text-[12px] font-medium text-muted" for="g-type">Type</label>
-          <select
-            id="g-type"
-            class="ctl"
-            [value]="typeFilter()"
-            (change)="typeFilter.set($any($event.target).value)"
-          >
+          <select id="g-type" class="ctl" [value]="typeFilter()" (change)="typeFilter.set($any($event.target).value)">
             <option value="">All types</option>
-            @for (type of types(); track type) {
-              <option [value]="type">{{ type }}</option>
+            @for (value of types(); track value) {
+              <option [value]="value">{{ value }}</option>
             }
           </select>
         </div>
@@ -63,7 +50,7 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../share
 
       @if (store.loading()) {
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          @for (n of [1, 2, 3, 4, 5, 6, 7, 8]; track n) {
+          @for (n of skeletons; track n) {
             <ui-skeleton [count]="1" [height]="180" />
           }
         </div>
@@ -71,13 +58,10 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../share
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           @for (image of filtered(); track image.id; let i = $index) {
             <figure
-              class="surface-card stagger group overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card"
-              [style]="'--i:' + i"
+              class="surface-card stagger group overflow-hidden transition-[box-shadow,border-color] duration-300 hover:border-line-strong hover:shadow-card"
+              [style.--i]="i"
             >
-              <div
-                class="relative grid aspect-[4/3] place-items-center overflow-hidden"
-                [style.background]="swatch(image.type + image.description)"
-              >
+              <div class="relative grid aspect-[4/3] place-items-center overflow-hidden" [style.background]="swatch(image.type + image.description)">
                 @if (image.imageUrl) {
                   <img
                     [src]="image.imageUrl"
@@ -85,9 +69,7 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../share
                     class="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 } @else {
-                  <span class="text-[28px] font-semibold text-white/85">{{
-                    short(image.type)
-                  }}</span>
+                  <span class="text-[28px] font-semibold text-white/85">{{ initials(image.type) }}</span>
                 }
                 <span class="absolute top-2.5 left-2.5">
                   <ui-badge tone="brand">{{ image.type }}</ui-badge>
@@ -95,176 +77,167 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '../../share
               </div>
               <figcaption class="flex items-start gap-2 p-3.5">
                 <div class="min-w-0 flex-1">
-                  <p class="truncate text-[13.5px] font-medium text-ink">
-                    {{ image.description || 'Untitled' }}
-                  </p>
-                  <p class="truncate text-[11.5px] text-faint">{{ date(image.postDate) }}</p>
+                  <p class="truncate text-[13.5px] font-medium text-ink">{{ image.description || 'Untitled' }}</p>
+                  <p class="truncate text-[11.5px] text-faint">{{ prettyDate(image.postDate) }}</p>
                 </div>
                 <div class="flex shrink-0 gap-1">
-                  <ui-button
-                    variant="ghost"
-                    size="icon"
-                    icon="edit"
-                    ariaLabel="Edit image"
-                    (pressed)="openEdit(image)"
-                  />
-                  <ui-button
-                    variant="ghost"
-                    size="icon"
-                    icon="trash"
-                    ariaLabel="Delete image"
-                    (pressed)="remove(image)"
-                  />
+                  <ui-button can="edit" variant="ghost" size="icon" icon="edit" ariaLabel="Edit image" (pressed)="openEditor(image)" />
+                  <ui-button can="delete" variant="ghost" size="icon" icon="trash" ariaLabel="Delete image" (pressed)="remove(image)" />
                 </div>
               </figcaption>
             </figure>
           }
         </div>
       } @else {
-        <ui-empty
-          title="No images yet"
-          message="Upload a banner or promo artwork to get started."
-          icon="image"
-        />
-      }
-    </div>
-
-    <ui-modal
-      [(open)]="editorOpen"
-      size="md"
-      [heading]="editing() ? 'Edit image' : 'Upload image'"
-      subheading="Sent as multipart/form-data, exactly as the API expects."
-    >
-      <div class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <ui-field label="Type" for="gi-type" [required]="true" hint="Banner, Promo, Product…">
-            <input
-              id="gi-type"
-              type="text"
-              class="ctl"
-              [value]="type()"
-              (input)="type.set($any($event.target).value)"
-            />
-          </ui-field>
-          <ui-field label="Description" for="gi-desc">
-            <input
-              id="gi-desc"
-              type="text"
-              class="ctl"
-              [value]="description()"
-              (input)="description.set($any($event.target).value)"
-            />
-          </ui-field>
+        <div class="surface-card">
+          <ui-empty title="No images yet" message="Upload a banner or brochure artwork to get started." icon="image" />
         </div>
+      }
 
-        <ui-field
-          label="Image file"
-          for="gi-file"
-          [hint]="editing() ? 'Leave empty to keep the current image.' : 'PNG or JPG.'"
-        >
-          <input
-            id="gi-file"
-            type="file"
-            accept="image/*"
-            class="ctl h-auto py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-brand-text"
-            (change)="onFile($event)"
-          />
-        </ui-field>
-
-        @if (preview(); as source) {
-          <div class="overflow-hidden rounded-xl border border-line">
-            <img [src]="source" alt="Selected image preview" class="max-h-56 w-full object-cover" />
+      <ui-modal
+        [(open)]="editorOpen"
+        size="md"
+        [heading]="editing() ? 'Edit image' : 'Upload image'"
+        subheading="Sent as multipart/form-data, exactly as the API expects."
+      >
+        <div class="space-y-4">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <ui-field label="Type" for="gi-type" [required]="true" hint="Banner, Brochure, Product…">
+              <input id="gi-type" data-autofocus type="text" class="ctl" [value]="type()" (input)="type.set($any($event.target).value)" />
+            </ui-field>
+            <ui-field label="Description" for="gi-desc">
+              <input id="gi-desc" type="text" class="ctl" [value]="description()" (input)="description.set($any($event.target).value)" />
+            </ui-field>
           </div>
-        }
-
-        <p class="flex items-center gap-2 text-[12.5px] text-faint">
-          <ui-icon name="info" [size]="14" />
-          The demo backend stores the file name only; a real server keeps the binary.
-        </p>
-      </div>
-
-      <div modal-footer class="flex gap-2">
-        <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
-        <ui-button
-          variant="primary"
-          icon="save"
-          [loading]="saving()"
-          [disabled]="!type().trim()"
-          (pressed)="save()"
-        >
-          {{ editing() ? 'Save image' : 'Upload' }}
-        </ui-button>
-      </div>
-    </ui-modal>
+          <ui-field label="Image file" for="gi-file" [hint]="editing() ? 'Leave empty to keep the current image.' : 'PNG or JPG.'">
+            <input id="gi-file" type="file" accept="image/*" [class]="fileInput" (change)="pick($event)" />
+          </ui-field>
+          @if (preview()) {
+            <div class="overflow-hidden rounded-xl border border-line">
+              <img [src]="preview()" alt="Selected image preview" class="max-h-56 w-full object-cover" />
+            </div>
+          }
+        </div>
+        <div modal-footer class="contents">
+          <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
+          <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!type().trim()" (pressed)="save()">
+            {{ editing() ? 'Save image' : 'Upload' }}
+          </ui-button>
+        </div>
+      </ui-modal>
+    </div>
   `,
-  host: { class: 'block' },
 })
 export class GalleryPage {
-  private readonly api = inject(PosApi);
-  private readonly http = inject(Api);
-  private readonly toast = inject(ToastService);
-  private readonly confirm = inject(ConfirmService);
-  private readonly print = inject(PrintService);
+  protected readonly fileInput = FILE_INPUT;
+  protected readonly skeletons = [0, 1, 2, 3, 4, 5, 6, 7];
+  protected readonly swatch = swatch;
+  protected readonly initials = initials;
+  protected readonly prettyDate = prettyDate;
 
-  protected readonly date = prettyDate;
-  protected readonly short = initials;
-
+  protected readonly store = new ListStore<GalleryImage>(() => posApi.gallery.search({}));
   protected readonly search = signal('');
   protected readonly typeFilter = signal('');
   protected readonly editorOpen = signal(false);
   protected readonly saving = signal(false);
   protected readonly editing = signal<GalleryImage | null>(null);
-
   protected readonly type = signal('Banner');
   protected readonly description = signal('');
   protected readonly preview = signal<string | null>(null);
   private readonly file = signal<File | null>(null);
 
-  protected readonly store = new ListStore<GalleryImage>(() => this.api.gallery.search({}));
-
-  protected readonly types = computed(() => [
-    ...new Set(
-      this.store
-        .rows()
-        .map((row) => row.type)
-        .filter(Boolean),
-    ),
-  ]);
-
+  protected readonly types = computed(() => [...new Set(this.store.rows().map((row) => row.type).filter(Boolean))]);
   protected readonly filtered = computed(() => {
     const needle = this.search().toLowerCase();
-    return this.store.rows().filter((row) => {
-      const matchesType = !this.typeFilter() || row.type === this.typeFilter();
-      const hit = !needle || `${row.type} ${row.description}`.toLowerCase().includes(needle);
-      return matchesType && hit;
-    });
+    const typeFilter = this.typeFilter();
+    return this.store
+      .rows()
+      .filter((row) => (!typeFilter || row.type === typeFilter) && (!needle || `${row.type} ${row.description}`.toLowerCase().includes(needle)));
   });
 
   constructor() {
-    void this.reload();
+    this.load();
+    effect((onCleanup) => {
+      const preview = this.preview();
+      onCleanup(() => {
+        if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
+      });
+    });
   }
 
-  protected reload(): void {
+  protected load(): void {
     void this.store.load();
   }
 
-  /** The gallery as an inventory list — file names, types and who added them. */
-  protected printPdf(): void {
-    this.print.report({
+  protected openEditor(image: GalleryImage | null): void {
+    this.editing.set(image);
+    this.type.set(image?.type ?? 'Banner');
+    this.description.set(image?.description ?? '');
+    this.file.set(null);
+    this.preview.set(image?.imageUrl || null);
+    this.editorOpen.set(true);
+  }
+
+  protected pick(event: Event): void {
+    const picked = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.file.set(picked);
+    this.preview.set(picked ? URL.createObjectURL(picked) : (this.editing()?.imageUrl ?? null));
+  }
+
+  protected async save(): Promise<void> {
+    this.saving.set(true);
+    const type = this.type();
+    const editing = this.editing();
+    try {
+      const body = new FormData();
+      body.append('Type', type);
+      body.append('Description', this.description());
+      const file = this.file();
+      if (file) body.append('ImageFile', file, file.name);
+      if (editing) {
+        await api.put(`ImageGallery/${editing.id}`, body);
+        toast.success('Image saved', `${type} artwork was updated.`);
+      } else {
+        await api.post('ImageGallery', body);
+        toast.success('Image uploaded', `${type} artwork was added.`);
+      }
+      this.editorOpen.set(false);
+      this.load();
+    } catch {
+      /* surfaced by the transport */
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected async remove(image: GalleryImage): Promise<void> {
+    if (!(await confirm.askDelete(`image “${image.description || image.type}”`))) return;
+    try {
+      await posApi.gallery.remove(image.id);
+      this.store.removeWhere((candidate) => candidate.id === image.id);
+      toast.success('Image deleted', 'The artwork was removed from the gallery.');
+    } catch {
+      /* surfaced by the transport */
+    }
+  }
+
+  protected printReport(): void {
+    const filtered = this.filtered();
+    print.report({
       title: 'Image gallery',
-      subtitle: 'Banners, promos and product artwork on file',
+      subtitle: 'Banners, brochures and product artwork on file',
       filename: 'image-gallery',
       filters: [
         { label: 'Type', value: this.typeFilter() || 'All types' },
         { label: 'Search', value: this.search() || 'All images' },
       ],
       summary: [
-        { label: 'Images', value: String(this.filtered().length) },
+        { label: 'Images', value: String(filtered.length) },
         { label: 'Types in use', value: String(this.types().length) },
       ],
       sections: [
         {
-          rows: this.filtered().map((row) => ({
+          rows: filtered.map((row) => ({
             Type: row.type,
             Description: row.description,
             File: row.fileName ?? row.imageUrl,
@@ -275,67 +248,5 @@ export class GalleryPage {
         },
       ],
     });
-  }
-
-  protected swatch(seed: string): string {
-    const hue = hueOf(seed);
-    return `linear-gradient(135deg, oklch(0.6 0.15 ${hue}), oklch(0.45 0.18 ${(hue + 55) % 360}))`;
-  }
-
-  protected openCreate(): void {
-    this.editing.set(null);
-    this.type.set('Banner');
-    this.description.set('');
-    this.file.set(null);
-    this.preview.set(null);
-    this.editorOpen.set(true);
-  }
-
-  protected openEdit(image: GalleryImage): void {
-    this.editing.set(image);
-    this.type.set(image.type);
-    this.description.set(image.description ?? '');
-    this.file.set(null);
-    this.preview.set(image.imageUrl || null);
-    this.editorOpen.set(true);
-  }
-
-  protected onFile(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0] ?? null;
-    this.file.set(file);
-    this.preview.set(file ? URL.createObjectURL(file) : null);
-  }
-
-  protected async save(): Promise<void> {
-    this.saving.set(true);
-    try {
-      const body = new FormData();
-      body.append('Type', this.type());
-      body.append('Description', this.description());
-      const file = this.file();
-      if (file) body.append('ImageFile', file, file.name);
-
-      const current = this.editing();
-      if (current) {
-        await firstValueFrom(this.http.put(`ImageGallery/${current.id}`, body));
-        this.toast.success('Image saved', `${this.type()} artwork was updated.`);
-      } else {
-        await firstValueFrom(this.http.post('ImageGallery', body));
-        this.toast.success('Image uploaded', `${this.type()} artwork was added.`);
-      }
-      this.editorOpen.set(false);
-      this.reload();
-    } catch {
-      /* surfaced by the error interceptor */
-    } finally {
-      this.saving.set(false);
-    }
-  }
-
-  protected async remove(image: GalleryImage): Promise<void> {
-    if (!(await this.confirm.askDelete(`image “${image.description || image.type}”`))) return;
-    await firstValueFrom(this.api.gallery.remove(image.id));
-    this.store.removeWhere((candidate) => candidate.id === image.id);
-    this.toast.success('Image deleted', 'The artwork was removed from the gallery.');
   }
 }

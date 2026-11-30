@@ -1,79 +1,50 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import type { GrossProfitRow } from '../../core/models';
-import { ListStore } from '../../core/services/list-store';
-import { PosApi } from '../../core/services/pos-api';
-import { PrintService } from '../../core/services/print';
-import {
-  addDays,
-  currency,
-  dateRange,
-  downloadCsv,
-  percent,
-  shortDate,
-  sum,
-  today,
-} from '../../core/util/format';
-import { UiColumns, UiMeter, type Point } from '../../shared/ui/charts';
-import { UiFilterBar } from '../../shared/ui/filter-bar';
-import { UiCard, UiEmpty, UiPageHeader, UiSkeleton } from '../../shared/ui/primitives';
-import { UiStat } from '../../shared/ui/stat';
-import { UiTable, type Column } from '../../shared/ui/table';
+import { Component, computed, effect, signal, untracked } from '@angular/core';
+import { addDays, currency, dateRange, downloadCsv, percent, sum, today } from '@/lib/format';
+import type { GrossProfitRow } from '@/lib/models';
+import { posApi } from '@/lib/pos-api';
+import { print } from '@/lib/print-service';
+import { ListStore } from '@/lib/use-list';
+import { UiColumns, UiMeter, type Point } from '@/ui/charts';
+import { UiFilterBar } from '@/ui/filter-bar';
+import { UiCard, UiEmpty, UiPageHeader, UiSkeleton } from '@/ui/primitives';
+import { UiStat } from '@/ui/stat';
+import { UiTable, type Column } from '@/ui/table';
 
+const COLUMNS: Column<GrossProfitRow>[] = [
+  { key: 'itemCode', header: 'Code', value: (row) => row.itemCode, kind: 'mono', width: '120px', hideOnMobile: true },
+  { key: 'itemName', header: 'Item', value: (row) => row.itemName, kind: 'strong', sub: (row) => row.categoryName },
+  { key: 'quantity', header: 'Units', value: (row) => row.quantity, kind: 'number', align: 'right', hideOnMobile: true },
+  { key: 'salesAmount', header: 'Sales', value: (row) => row.salesAmount, kind: 'money', align: 'right' },
+  { key: 'costAmount', header: 'Cost', value: (row) => row.costAmount, kind: 'money', align: 'right', hideOnMobile: true },
+  { key: 'profit', header: 'Profit', value: (row) => row.profit, kind: 'money', align: 'right' },
+  {
+    key: 'marginPercent',
+    header: 'Margin',
+    value: (row) => row.marginPercent,
+    display: (row) => `${row.marginPercent.toFixed(1)}%`,
+    kind: 'badge',
+    align: 'right',
+    tone: (row) => (row.marginPercent >= 15 ? 'pos' : row.marginPercent >= 8 ? 'warn' : 'neg'),
+  },
+];
+
+/** `Report/GrossProfit` answers one row per item sold in the period. */
 @Component({
   selector: 'app-gross-profit-report',
-  imports: [
-    UiPageHeader,
-    UiFilterBar,
-    UiTable,
-    UiCard,
-    UiStat,
-    UiColumns,
-    UiMeter,
-    UiEmpty,
-    UiSkeleton,
-  ],
+  imports: [UiColumns, UiMeter, UiFilterBar, UiCard, UiEmpty, UiPageHeader, UiSkeleton, UiStat, UiTable],
   template: `
     <div class="space-y-4">
       <ui-page-header
         icon="trendUp"
         title="Gross profit"
-        subtitle="Sale value against the cost of what went out of the door."
+        subtitle="Each item's sales against the cost of what went out of the door."
       />
 
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ui-stat
-          label="Sales"
-          [value]="sales()"
-          format="money"
-          prefix="৳"
-          icon="receipt"
-          [series]="1"
-        />
-        <ui-stat
-          label="Cost of goods"
-          [value]="cost()"
-          format="money"
-          prefix="৳"
-          icon="truck"
-          [series]="2"
-          [upIsGood]="false"
-        />
-        <ui-stat
-          label="Gross profit"
-          [value]="profit()"
-          format="money"
-          prefix="৳"
-          icon="trendUp"
-          [series]="3"
-          [trend]="trend()"
-        />
-        <ui-stat
-          label="Average margin"
-          [value]="margin()"
-          format="percent"
-          icon="percent"
-          [series]="6"
-        />
+        <ui-stat label="Sales" [value]="sales()" prefix="৳" icon="receipt" [series]="1" />
+        <ui-stat label="Cost of goods" [value]="cost()" prefix="৳" icon="truck" [series]="2" [upIsGood]="false" />
+        <ui-stat label="Gross profit" [value]="profit()" prefix="৳" icon="trendUp" [series]="3" />
+        <ui-stat label="Average margin" [value]="margin()" format="percent" icon="percent" [series]="6" />
       </div>
 
       <ui-filter-bar
@@ -81,173 +52,130 @@ import { UiTable, type Column } from '../../shared/ui/table';
         [(from)]="from"
         [(to)]="to"
         [dates]="true"
-        searchLabel="Filter days"
-        placeholder="Search by date…"
+        searchLabel="Find an item"
+        placeholder="Item, code or category…"
         (refresh)="reload()"
         (exported)="exportCsv()"
-        (printed)="printPdf()"
+        (printed)="printReport()"
       />
 
-      <ui-card
-        heading="Profit by day"
-        subheading="Sales less cost, per trading day"
-        icon="chart"
-        [padded]="false"
-      >
-        <div card-actions class="hidden text-right sm:block">
-          <p class="text-[11px] tracking-wide text-faint uppercase">Best day</p>
-          <p class="text-[13px] font-semibold text-ink">{{ bestDay() }}</p>
-        </div>
-        <div class="p-4">
-          @if (store.loading()) {
-            <ui-skeleton [count]="1" [height]="240" />
-          } @else if (series().length) {
-            <ui-columns
-              [data]="series()"
-              [height]="250"
-              color="var(--viz-3)"
-              ariaLabel="Gross profit by day"
-            />
-          } @else {
-            <ui-empty title="No sales in this window" icon="chart" />
-          }
-        </div>
-      </ui-card>
-
-      <ui-card
-        heading="Margin band"
-        subheading="How each day's margin compares with the period average"
-        icon="target"
-      >
-        @if (store.loading()) {
-          <ui-skeleton [count]="5" [height]="28" />
-        } @else {
-          <ul class="space-y-3">
-            @for (row of topMargins(); track row.date; let i = $index) {
-              <li class="stagger flex items-center gap-3" [style]="'--i:' + i">
-                <span class="w-20 shrink-0 text-[12.5px] text-muted">{{ date(row.date) }}</span>
-                <ui-meter
-                  [value]="row.marginPercent"
-                  [max]="maxMargin()"
-                  [color]="row.marginPercent >= margin() ? 'var(--viz-3)' : 'var(--viz-4)'"
-                  [ariaLabel]="'Margin on ' + row.date"
-                />
-                <span class="num w-16 shrink-0 text-right text-[12.5px] font-medium text-ink">
-                  {{ pct(row.marginPercent) }}
-                </span>
-              </li>
+      <div class="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <ui-card heading="Profit by item" subheading="The twelve items that earned the most" icon="chart" [padded]="false">
+          <div card-actions class="hidden text-right sm:block">
+            <p class="text-[11px] tracking-wide text-faint uppercase">Top earner</p>
+            <p class="max-w-48 truncate text-[13px] font-semibold text-ink">
+              {{ best() ? best()!.itemName + ' · ' + currency(best()!.profit) : '—' }}
+            </p>
+          </div>
+          <div class="p-4">
+            @if (store.loading()) {
+              <ui-skeleton [count]="1" [height]="240" />
+            } @else if (series().length) {
+              <ui-columns [data]="series()" [height]="250" color="var(--viz-3)" ariaLabel="Gross profit by item" />
+            } @else {
+              <ui-empty title="No sales in this window" icon="chart" />
             }
-          </ul>
-        }
-      </ui-card>
+          </div>
+        </ui-card>
+
+        <ui-card heading="Margin band" subheading="Best margins, against the period average" icon="target">
+          @if (store.loading()) {
+            <ui-skeleton [count]="5" [height]="28" />
+          } @else if (topMargins().length) {
+            <ul class="space-y-3">
+              @for (row of topMargins(); track row.itemId; let i = $index) {
+                <li class="stagger flex items-center gap-3" [style.--i]="i">
+                  <span class="w-28 shrink-0 truncate text-[12.5px] text-muted" [title]="row.itemName">{{ row.itemName }}</span>
+                  <ui-meter
+                    class="block w-full"
+                    [value]="row.marginPercent"
+                    [max]="maxMargin()"
+                    [color]="row.marginPercent >= margin() ? 'var(--viz-3)' : 'var(--viz-4)'"
+                    [ariaLabel]="'Margin on ' + row.itemName"
+                  />
+                  <span class="num w-16 shrink-0 text-right text-[12.5px] font-medium text-ink">{{
+                    percent(row.marginPercent)
+                  }}</span>
+                </li>
+              }
+            </ul>
+          } @else {
+            <ui-empty title="No margins to compare" icon="target" />
+          }
+        </ui-card>
+      </div>
 
       <ui-table
         [rows]="rows()"
         [columns]="columns"
         [loading]="store.loading()"
+        [error]="store.error()"
         [pageSize]="15"
         [trackBy]="trackRow"
-        emptyTitle="No trading days"
+        [initialSort]="{ key: 'profit', direction: 'desc' }"
+        emptyTitle="Nothing sold"
         emptyMessage="Widen the date range to include days with sales."
       />
     </div>
   `,
-  host: { class: 'block' },
 })
 export class GrossProfitReportPage {
-  private readonly api = inject(PosApi);
-  private readonly print = inject(PrintService);
-
-  protected readonly date = shortDate;
-  protected readonly pct = (value: number) => percent(value);
+  protected readonly columns = COLUMNS;
+  protected readonly currency = currency;
+  protected readonly percent = percent;
+  protected readonly trackRow = (row: GrossProfitRow) => row.itemId;
+  protected readonly store = new ListStore<GrossProfitRow>((filter) => posApi.grossProfit(filter));
 
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -29));
   protected readonly to = signal(today());
 
-  protected readonly trackRow = (row: GrossProfitRow) => row.date;
-
-  protected readonly store = new ListStore<GrossProfitRow>((filter) =>
-    this.api.grossProfit(filter),
-  );
-
-  protected readonly columns: Column<GrossProfitRow>[] = [
-    { key: 'date', header: 'Date', value: (row) => row.date, kind: 'date' },
-    {
-      key: 'salesAmount',
-      header: 'Sales',
-      value: (row) => row.salesAmount,
-      kind: 'money',
-      align: 'right',
-    },
-    {
-      key: 'costAmount',
-      header: 'Cost',
-      value: (row) => row.costAmount,
-      kind: 'money',
-      align: 'right',
-      hideOnMobile: true,
-    },
-    { key: 'profit', header: 'Profit', value: (row) => row.profit, kind: 'money', align: 'right' },
-    {
-      key: 'marginPercent',
-      header: 'Margin',
-      value: (row) => `${row.marginPercent.toFixed(1)}%`,
-      kind: 'badge',
-      align: 'right',
-      tone: (row) => (row.marginPercent >= 15 ? 'pos' : row.marginPercent >= 8 ? 'warn' : 'neg'),
-    },
-  ];
-
   protected readonly rows = computed(() => {
     const needle = this.search().toLowerCase();
-    return this.store.rows().filter((row) => (needle ? row.date.includes(needle) : true));
+    return this.store
+      .rows()
+      .filter((row) =>
+        needle ? `${row.itemName} ${row.itemCode} ${row.categoryName}`.toLowerCase().includes(needle) : true,
+      );
   });
-
   protected readonly sales = computed(() => sum(this.rows(), (row) => row.salesAmount));
   protected readonly cost = computed(() => sum(this.rows(), (row) => row.costAmount));
   protected readonly profit = computed(() => sum(this.rows(), (row) => row.profit));
-  protected readonly margin = computed(() =>
-    this.sales() ? (this.profit() / this.sales()) * 100 : 0,
-  );
-  protected readonly trend = computed(() =>
-    this.rows()
-      .slice(-12)
-      .map((row) => row.profit),
-  );
-
+  protected readonly margin = computed(() => (this.sales() ? (this.profit() / this.sales()) * 100 : 0));
+  private readonly byProfit = computed(() => [...this.rows()].sort((a, b) => b.profit - a.profit));
   protected readonly series = computed<Point[]>(() =>
-    this.rows().map((row) => ({ label: shortDate(row.date), value: row.profit })),
+    this.byProfit()
+      .slice(0, 12)
+      .map((row) => ({ label: row.itemName.slice(0, 12), value: row.profit })),
   );
-
   protected readonly topMargins = computed(() =>
     [...this.rows()].sort((a, b) => b.marginPercent - a.marginPercent).slice(0, 8),
   );
-  protected readonly maxMargin = computed(() =>
-    Math.max(1, ...this.rows().map((row) => row.marginPercent)),
-  );
-
-  protected readonly bestDay = computed(() => {
-    const best = [...this.rows()].sort((a, b) => b.profit - a.profit)[0];
-    return best ? `${shortDate(best.date)} · ${percent(best.marginPercent)}` : '—';
-  });
+  protected readonly maxMargin = computed(() => Math.max(1, ...this.rows().map((row) => row.marginPercent)));
+  protected readonly best = computed(() => this.byProfit()[0]);
 
   constructor() {
-    void this.reload();
+    effect(() => {
+      this.from();
+      this.to();
+      untracked(() => this.reload());
+    });
   }
 
   protected reload(): void {
     void this.store.load({ fromDate: this.from(), toDate: this.to() });
   }
 
-  /** One row shape, shared by the CSV export and the printed report. */
-  private reportRows(): Record<string, unknown>[] {
+  private reportRows() {
     return this.rows().map((row) => ({
-      Date: row.date,
+      Code: row.itemCode,
+      Item: row.itemName,
+      Category: row.categoryName,
+      Units: row.quantity,
       Sales: row.salesAmount,
       Cost: row.costAmount,
       Profit: row.profit,
-      'Margin %': row.marginPercent,
+      'Margin %': Math.round(row.marginPercent * 10) / 10,
     }));
   }
 
@@ -255,12 +183,13 @@ export class GrossProfitReportPage {
     downloadCsv('gross-profit', this.reportRows());
   }
 
-  protected printPdf(): void {
-    this.print.report({
+  protected printReport(): void {
+    print.report({
       title: 'Gross profit',
       subtitle: dateRange(this.from(), this.to()),
       filename: 'gross-profit',
-      filters: [{ label: 'Search', value: this.search() || 'All days' }],
+      landscape: true,
+      filters: [{ label: 'Search', value: this.search() || 'All items' }],
       summary: [
         { label: 'Sales', value: currency(this.sales()) },
         { label: 'Cost of goods', value: currency(this.cost()) },
@@ -270,12 +199,8 @@ export class GrossProfitReportPage {
       sections: [
         {
           rows: this.reportRows(),
-          totals: {
-            Sales: this.sales(),
-            Cost: this.cost(),
-            Profit: this.profit(),
-          },
-          emptyMessage: 'No trading days in this window.',
+          totals: { Sales: this.sales(), Cost: this.cost(), Profit: this.profit() },
+          emptyMessage: 'Nothing was sold in this window.',
         },
       ],
     });

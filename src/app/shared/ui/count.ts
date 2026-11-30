@@ -1,9 +1,9 @@
 import { Component, effect, input, signal } from '@angular/core';
-import { compact, money, percent, qty } from '../../core/util/format';
+import { compact, money, percent, qty } from '@/lib/format';
 
-type CountFormat = 'money' | 'plain' | 'compact' | 'percent' | 'integer';
+export type CountFormat = 'money' | 'plain' | 'compact' | 'percent' | 'integer';
 
-const FORMATTERS: Record<CountFormat, (value: number) => string> = {
+export const FORMATTERS: Record<CountFormat, (value: number) => string> = {
   money: money,
   plain: qty,
   compact: compact,
@@ -37,7 +37,8 @@ export class UiCount {
       const reduced =
         typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-      if (reduced || span === 0 || this.duration() <= 0) {
+      // A hidden tab gets no animation frames; show the figure rather than a stale one.
+      if (reduced || span === 0 || this.duration() <= 0 || document.hidden) {
         this.from = target;
         this.display.set(format(target));
         return;
@@ -50,9 +51,9 @@ export class UiCount {
         // easeOutExpo — fast, then settles.
         const eased = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
         const current = start + span * eased;
+        this.from = current;
         this.display.set(format(current));
         if (progress < 1) this.frame = requestAnimationFrame(tick);
-        else this.from = target;
       };
       this.frame = requestAnimationFrame(tick);
 

@@ -1,7 +1,13 @@
 import { Component, input, model, output } from '@angular/core';
+import { liveRefresh } from '@/lib/live-refresh';
 import { UiIcon } from './icon';
 
-/** Search box + optional date range + a slot for screen-specific filters. */
+/**
+ * Search box + optional date range + a slot for screen-specific filters.
+ * `(refresh)` also fires on its own (see `live-refresh.ts`): every 30 seconds
+ * while the tab is visible and on returning to it, so the list shows what other
+ * users post.
+ */
 @Component({
   selector: 'ui-filter-bar',
   imports: [UiIcon],
@@ -36,7 +42,7 @@ import { UiIcon } from './icon';
             type="date"
             class="ctl"
             [value]="from()"
-            (change)="from.set($any($event.target).value)"
+            (input)="from.set($any($event.target).value)"
           />
         </div>
         <div class="w-36">
@@ -48,7 +54,7 @@ import { UiIcon } from './icon';
             type="date"
             class="ctl"
             [value]="to()"
-            (change)="to.set($any($event.target).value)"
+            (input)="to.set($any($event.target).value)"
           />
         </div>
       }
@@ -106,6 +112,10 @@ export class UiFilterBar {
   readonly refresh = output<void>();
   readonly exported = output<void>();
   readonly printed = output<void>();
+
+  constructor() {
+    liveRefresh(() => this.refresh.emit());
+  }
 
   private readonly uid = Math.random().toString(36).slice(2, 8);
   protected readonly searchId = `filter-search-${this.uid}`;

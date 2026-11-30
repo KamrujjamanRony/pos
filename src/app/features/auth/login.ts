@@ -1,19 +1,25 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { form, required, submit } from '@angular/forms/signals';
-import { FormField } from '@angular/forms/signals';
-import { AuthService } from '../../core/auth/auth';
-import { ToastService } from '../../core/services/toast';
-import { ThemeService } from '../../core/services/theme';
+import { auth, authBusy } from '@/lib/auth';
+import { config } from '@/lib/config';
+import { session, sessionRestored } from '@/lib/session';
+import { watch } from '@/lib/store';
+import { isDark, systemDark, themePreference, toggleTheme } from '@/lib/theme';
+import { toast } from '@/lib/toast';
+import { UiButton } from '@/ui/button';
+import { UiIcon } from '@/ui/icon';
+import { UiField } from '@/ui/primitives';
 import { UiAutofocus } from '../../shared/directives/motion';
-import { UiButton } from '../../shared/ui/button';
-import { UiIcon } from '../../shared/ui/icon';
-import { UiField } from '../../shared/ui/primitives';
-import { environment } from '../../../environments/environment';
+
+const METRICS = [
+  { label: 'Equipment', value: 'Analysers' },
+  { label: 'Consumables', value: 'Reagents' },
+  { label: 'Modules', value: '15' },
+];
 
 @Component({
   selector: 'app-login',
-  imports: [FormField, UiButton, UiField, UiIcon, UiAutofocus],
+  imports: [UiButton, UiIcon, UiField, UiAutofocus],
   template: `
     <div class="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <!-- Brand panel -->
@@ -22,9 +28,7 @@ import { environment } from '../../../environments/environment';
         aria-hidden="true"
       >
         <div class="grid-dots absolute inset-0 opacity-[0.14]"></div>
-        <div
-          class="animate-float absolute -top-24 -right-16 size-96 rounded-full bg-white/10 blur-3xl"
-        ></div>
+        <div class="animate-float absolute -top-24 -right-16 size-96 rounded-full bg-white/10 blur-3xl"></div>
         <div
           class="animate-float absolute -bottom-32 -left-20 size-[26rem] rounded-full bg-black/15 blur-3xl"
           style="animation-delay: -3s"
@@ -35,25 +39,25 @@ import { environment } from '../../../environments/environment';
             <ui-icon name="zap" [size]="22" />
           </span>
           <div>
-            <p class="text-[17px] leading-tight font-semibold">SuperSoft POS</p>
-            <p class="text-[12.5px] text-white/70">Retail operations platform</p>
+            <p class="text-[17px] leading-tight font-semibold">{{ appName }}</p>
+            <p class="text-[12.5px] text-white/70">{{ tagline }}</p>
           </div>
         </div>
 
         <div class="relative mt-auto max-w-lg">
           <h2 class="text-[34px] leading-[1.15] font-semibold tracking-tight">
-            Every counter, every branch, one ledger.
+            Machines, reagents and the books that follow them.
           </h2>
           <p class="mt-4 text-[15px] leading-relaxed text-white/80">
-            Ring up a sale, settle a supplier, move stock between branches and close the day — the
-            books stay in balance without a second system.
+            Invoice a hospital at its agreed rates, receive from suppliers, track every serial number, settle loans
+            and close the day — without a second system.
           </p>
 
           <dl class="mt-10 grid grid-cols-3 gap-6">
             @for (metric of metrics; track metric.label) {
               <div>
                 <dt class="text-[12px] tracking-wide text-white/60 uppercase">{{ metric.label }}</dt>
-                <dd class="mt-1 text-[22px] font-semibold">{{ metric.value }}</dd>
+                <dd class="mt-1 text-[20px] font-semibold">{{ metric.value }}</dd>
               </div>
             }
           </dl>
@@ -65,10 +69,10 @@ import { environment } from '../../../environments/environment';
         <button
           type="button"
           class="absolute top-5 right-5 grid size-9 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-ink"
-          [attr.aria-label]="theme.isDark() ? 'Switch to light theme' : 'Switch to dark theme'"
-          (click)="theme.toggle()"
+          [attr.aria-label]="dark() ? 'Switch to light theme' : 'Switch to dark theme'"
+          (click)="flipTheme($event)"
         >
-          <ui-icon [name]="theme.isDark() ? 'moon' : 'sun'" [size]="18" />
+          <ui-icon [name]="dark() ? 'moon' : 'sun'" [size]="18" />
         </button>
 
         <div class="animate-rise w-full max-w-sm">
@@ -81,11 +85,9 @@ import { environment } from '../../../environments/environment';
           </div>
 
           <h1 class="text-[26px] font-semibold tracking-tight text-ink">Welcome back</h1>
-          <p class="mt-1.5 text-[14px] text-muted">
-            Sign in to open the terminal and today’s books.
-          </p>
+          <p class="mt-1.5 text-[14px] text-muted">Sign in to open the terminal and today’s books.</p>
 
-          <form class="mt-8 space-y-4" (submit)="onSubmit($event)">
+          <form class="mt-8 space-y-4" (submit)="onSubmit($event)" novalidate>
             <ui-field label="Username" for="username" [required]="true" [error]="usernameError()">
               <input
                 id="username"
@@ -93,9 +95,10 @@ import { environment } from '../../../environments/environment';
                 type="text"
                 class="ctl"
                 autocomplete="username"
-                placeholder="Aman"
-                [formField]="loginForm.username"
-                [attr.aria-invalid]="usernameError() ? 'true' : null"
+                [value]="username()"
+                [attr.aria-invalid]="usernameError() ? true : null"
+                (input)="username.set($any($event.target).value)"
+                (blur)="touch('username')"
               />
             </ui-field>
 
@@ -107,8 +110,10 @@ import { environment } from '../../../environments/environment';
                   class="ctl pr-11"
                   autocomplete="current-password"
                   placeholder="••••••••"
-                  [formField]="loginForm.password"
-                  [attr.aria-invalid]="passwordError() ? 'true' : null"
+                  [value]="password()"
+                  [attr.aria-invalid]="passwordError() ? true : null"
+                  (input)="password.set($any($event.target).value)"
+                  (blur)="touch('password')"
                 />
                 <button
                   type="button"
@@ -121,11 +126,7 @@ import { environment } from '../../../environments/environment';
               </div>
             </ui-field>
 
-            <div class="flex items-center justify-between pt-1">
-              <label class="flex cursor-pointer items-center gap-2 text-[13px] text-muted">
-                <input type="checkbox" class="size-4 accent-[var(--c-brand)]" checked />
-                Keep me signed in
-              </label>
+            <div class="flex items-center justify-end pt-1">
               <button
                 type="button"
                 class="rounded text-[13px] font-medium text-brand-text transition hover:underline"
@@ -135,14 +136,7 @@ import { environment } from '../../../environments/environment';
               </button>
             </div>
 
-            <ui-button
-              type="submit"
-              variant="primary"
-              size="lg"
-              [block]="true"
-              [loading]="auth.busy()"
-              trailingIcon="arrowRight"
-            >
+            <ui-button type="submit" variant="primary" size="lg" [block]="true" [loading]="busy()" trailingIcon="arrowRight">
               Sign in
             </ui-button>
 
@@ -152,103 +146,91 @@ import { environment } from '../../../environments/environment';
               <span class="h-px flex-1 bg-line"></span>
             </div>
 
-            <ui-button
-              variant="outline"
-              size="lg"
-              [block]="true"
-              icon="compass"
-              [disabled]="auth.busy()"
-              (pressed)="exploreAsGuest()"
-            >
+            <ui-button variant="outline" size="lg" [block]="true" icon="compass" [disabled]="busy()" (pressed)="exploreAsGuest()">
               Explore as guest
             </ui-button>
           </form>
-
-          @if (demo) {
-            <p
-              class="mt-6 rounded-xl border border-line bg-surface-2 px-3.5 py-3 text-[12.5px] leading-relaxed text-muted"
-            >
-              <strong class="font-semibold text-ink">Demo mode.</strong>
-              The bundled in-memory backend is answering. Sign in with
-              <code class="font-mono text-brand-text">Aman</code> /
-              <code class="font-mono text-brand-text">123455.</code>, or use any username and
-              password.
-            </p>
-          }
         </div>
       </section>
     </div>
   `,
-  host: { class: 'block' },
 })
 export class LoginPage {
-  protected readonly auth = inject(AuthService);
-  protected readonly theme = inject(ThemeService);
   private readonly router = inject(Router);
-  private readonly toast = inject(ToastService);
+  protected readonly metrics = METRICS;
+  protected readonly appName = config.appName;
+  protected readonly tagline = config.tagline;
 
-  protected readonly demo = environment.useMockBackend;
+  protected readonly busy = watch(authBusy);
+  private readonly restored = watch(sessionRestored);
+  private readonly signedIn = watch(session, (state) => !!state);
+  private readonly preference = watch(themePreference);
+  private readonly system = watch(systemDark);
+  protected readonly dark = computed(() => isDark(this.preference(), this.system()));
+
+  protected readonly username = signal('');
+  protected readonly password = signal('');
+  private readonly touched = signal({ username: false, password: false });
   protected readonly revealed = signal(false);
 
-  protected readonly metrics = [
-    { label: 'Branches', value: '3' },
-    { label: 'SKUs', value: '36' },
-    { label: 'Modules', value: '14' },
-  ];
+  protected readonly usernameError = computed(() =>
+    this.touched().username && !this.username().trim() ? 'Enter your username.' : '',
+  );
+  protected readonly passwordError = computed(() =>
+    this.touched().password && !this.password() ? 'Enter your password.' : '',
+  );
 
-  private readonly model = signal({ username: 'Aman', password: '123455.' });
-
-  protected readonly loginForm = form(this.model, (path) => {
-    required(path.username, { message: 'Enter your username.' });
-    required(path.password, { message: 'Enter your password.' });
-  });
-
-  protected usernameError(): string {
-    const field = this.loginForm.username();
-    return field.touched() && field.invalid() ? 'Enter your username.' : '';
+  constructor() {
+    // Already signed in: there is nothing to do here.
+    effect(() => {
+      if (this.restored() && this.signedIn()) {
+        const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+        void this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/dashboard', { replaceUrl: true });
+      }
+    });
   }
 
-  protected passwordError(): string {
-    const field = this.loginForm.password();
-    return field.touched() && field.invalid() ? 'Enter your password.' : '';
+  protected touch(field: 'username' | 'password'): void {
+    this.touched.update((t) => ({ ...t, [field]: true }));
+  }
+
+  protected flipTheme(event: MouseEvent): void {
+    toggleTheme(event.currentTarget as HTMLElement);
   }
 
   protected async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    await submit(this.loginForm, async () => {
-      try {
-        await this.auth.login(this.model());
-        this.toast.success('Signed in', `Welcome back, ${this.model().username}.`);
-        await this.goHome();
-      } catch {
-        // The HTTP error interceptor has already surfaced the reason.
-      }
-      return undefined;
-    });
+    this.touched.set({ username: true, password: true });
+    const username = this.username().trim();
+    if (!username || !this.password()) return;
+    try {
+      await auth.login({ username, password: this.password() });
+      toast.success('Signed in', `Welcome back, ${username}.`);
+    } catch {
+      // The transport has already surfaced the reason.
+    }
   }
 
   protected async exploreAsGuest(): Promise<void> {
     try {
-      await this.auth.loginAsGuest();
-      this.toast.info('Guest session', 'You are exploring with a read-only token.');
-      await this.goHome();
+      await auth.loginAsGuest();
+      toast.info('Guest session', 'You are exploring with a read-only token.');
     } catch {
-      /* reported by the interceptor */
+      /* reported by the transport */
     }
   }
 
   protected async forgot(): Promise<void> {
-    const userName = this.model().username;
-    if (!userName) {
-      this.toast.warn('Username needed', 'Type your username first, then request a reset link.');
+    const username = this.username().trim();
+    if (!username) {
+      toast.warn('Username needed', 'Type your username first, then request a reset link.');
       return;
     }
-    await this.auth.forgotPassword(userName);
-    this.toast.success('Reset requested', `We sent reset instructions for ${userName}.`);
-  }
-
-  private async goHome(): Promise<void> {
-    const returnUrl = new URLSearchParams(location.search).get('returnUrl');
-    await this.router.navigateByUrl(returnUrl || '/dashboard');
+    try {
+      await auth.forgotPassword(username);
+      toast.success('Reset requested', `We sent reset instructions for ${username}.`);
+    } catch {
+      /* reported by the transport */
+    }
   }
 }
