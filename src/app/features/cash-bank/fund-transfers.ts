@@ -167,16 +167,17 @@ export class FundTransfersPage {
   protected readonly store = new ListStore<FundTransfer>((filter) => posApi.fundTransfers.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  protected readonly to = signal(today());
+  /** Filters live in the address (`?q=&from=&to=`…), and `?open=` acts on one document, e.g. from Ctrl+K. */
   private readonly linked = openFromRoute({
     search: this.search,
     from: this.from,
+    to: this.to,
     rows: this.store.rows,
     numberOf: (row) => row.transferNo,
     edit: (row) => this.openEdit(row),
     print: (row) => this.printVoucher(row),
   });
-  protected readonly to = signal(today());
   protected readonly editorOpen = signal(false);
   /** The saved transfer being edited, or null for a new one. */
   protected readonly editing = signal<FundTransfer | null>(null);

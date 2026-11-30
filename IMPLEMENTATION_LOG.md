@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P3.2 Filters kept in the URL (session 2)
+`shared/route-search.ts`: `openFromRoute` now syncs both ways. Reading: `filtersFromParams` (a full address with `to`
+restores the exact range; a document link only widens `from`). Writing: `paramsFromFilters` (defaults left out),
+debounced 300 ms with replaceUrl; the router's echo of its own write is ignored so fast typing isn't overwritten.
+`urlParam(key, signal, allowed)` for select filters. Wired into 9 lists (moved below the signals they read).
+Document links (`open=`) reset filters they don't name. Verified: real typing kept intact; reload restored search,
+dates, status and rows; a Ctrl+K link to a settled invoice cleared `status=due` and opened it. Tests: 66/66.
+
 ## 2026-12-01 · P3.1 POS keyboard flow (session 2)
 `features/pos/pos-terminal.ts`: `onKey()` handles F2 or / (search), F3 (customer), F4 (received, selected),
 F9 or Ctrl+Enter (checkout), Esc (receipt → `newSale()` refocuses search; else close the cart sheet). F3/F4/F9 open

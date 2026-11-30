@@ -1,4 +1,4 @@
-import { openFromRoute } from '../../shared/route-search';
+import { openFromRoute, urlParam } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { confirm } from '@/lib/confirm';
@@ -317,17 +317,19 @@ export class LoanVouchersPage {
   protected readonly store = new ListStore<LoanVoucher>((filter) => posApi.loans.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -90));
-  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  protected readonly to = signal(today());
+  protected readonly typeFilter = signal<'' | LoanType>('');
+  /** Filters live in the address (`?q=&from=&to=`…), and `?open=` acts on one document, e.g. from Ctrl+K. */
   private readonly linked = openFromRoute({
     search: this.search,
     from: this.from,
+    to: this.to,
+    extra: [urlParam('type', this.typeFilter, ['', 'Taken', 'Repay', 'Given', 'Collect'])],
     rows: this.store.rows,
     numberOf: (row) => row.voucherNo,
     edit: (row) => this.openEditor(row),
     print: (row) => this.printVoucher(row),
   });
-  protected readonly to = signal(today());
-  protected readonly typeFilter = signal<'' | LoanType>('');
   protected readonly partyFilter = signal<Key>(null);
 
   protected readonly editorOpen = signal(false);

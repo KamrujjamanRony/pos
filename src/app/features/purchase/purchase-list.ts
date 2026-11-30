@@ -1,4 +1,4 @@
-import { openFromRoute } from '../../shared/route-search';
+import { openFromRoute, urlParam } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { UiCan } from '../../shared/directives/can';
 import { RouterLink } from '@angular/router';
@@ -242,17 +242,19 @@ export class PurchaseListPage {
   protected readonly store = new ListStore<PurchaseEntry>((filter) => purchasesWithSettlements(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  protected readonly to = signal(today());
+  protected readonly status = signal<Status>('all');
+  /** Filters live in the address (`?q=&from=&to=`…), and `?open=` acts on one document, e.g. from Ctrl+K. */
   private readonly linked = openFromRoute({
     search: this.search,
     from: this.from,
+    to: this.to,
+    extra: [urlParam('status', this.status, ['all', 'due', 'settled'])],
     rows: this.store.rows,
     numberOf: (row) => row.invoiceNo,
     view: (row) => this.selected.set(row),
     print: (row) => this.printEntry(row),
   });
-  protected readonly to = signal(today());
-  protected readonly status = signal<Status>('all');
   protected readonly selected = signal<PurchaseEntry | null>(null);
 
   protected readonly filtered = computed(() => {

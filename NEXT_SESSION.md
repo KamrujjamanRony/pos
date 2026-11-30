@@ -1,12 +1,12 @@
 # Next session checkpoint
 
 - **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `a8e01e6` (P3.1), or newer per `git log -1`.
-- **Last completed:** P3.1 POS keyboard flow (on top of P1, P2.2–P2.6, P4.1–P4.2, the purchase-price fix, docs D1–D3).
-- **Current incomplete task:** **P3.2**: keep list filters (search, from/to, status) in the URL for the document
-  lists. Extend `shared/route-search.ts` (two-way: write `q`/`from`/`to` back with `replaceUrl`, debounced), then
-  wire the 9 lists that already call `openFromRoute`. Next: P3.3 (tablet 768 px + forms), P4.3 (totals tests:
-  extract a pure `invoiceTotals()` from `pos-terminal.ts` / `sales-form.ts`), P4.2b, P3.4, P4.5, D4, P2.3b.
-- **Tests run:** `npx ng test --watch=false` → 60/60. `npx ng build` → OK. No failing tests.
+- **Last completed:** P3.2 filters in the URL (and P3.1 keyboard POS before it).
+- **Current incomplete task:** **P3.3**: tablet 768 px check of POS, lists, forms (modals), the Ctrl+K preview; fix
+  overflow or clipped controls. Then P4.3 (extract a pure `invoiceTotals()` used by `pos-terminal.ts` and `sales-form.ts`,
+  test it against the docs' rules: line total, total, discountAmount Tk/%, netTotal, totalDue; 2 dp), P4.2b (token
+  renewal tests), P3.4 (accessibility by inspection), P4.5 (request/bundle review), D4 (screenshots), P2.3b (optional).
+- **Tests run:** `npx ng test --watch=false` → 66/66. `npx ng build` → OK. No failing tests.
 - **API references:** docs `README.md`: SalesEntry ~1133–1265 (totals rules: discountAmount, netTotal, totalDue;
   money 2 dp, quantity 3 dp), PurchaseEntry ~938–1025 (salesPrice copied to item master *when sent*).
 - **Known risks:** B1 anonymous reads, B2 JWT audience (blockers for real data); B3 sales list per user;
