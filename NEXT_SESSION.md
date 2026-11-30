@@ -1,7 +1,6 @@
 # Next session checkpoint
 
-- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `git log -1` (session-1
-  checkpoint commit, after `5cc2404` docs).
+- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `a8e01e6` (P3.1), or newer per `git log -1`.
 - **Last completed:** P3.1 POS keyboard flow (on top of P1, P2.2–P2.6, P4.1–P4.2, the purchase-price fix, docs D1–D3).
 - **Current incomplete task:** **P3.2**: keep list filters (search, from/to, status) in the URL for the document
   lists. Extend `shared/route-search.ts` (two-way: write `q`/`from`/`to` back with `replaceUrl`, debounced), then
