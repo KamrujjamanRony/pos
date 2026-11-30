@@ -1,6 +1,7 @@
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { addDays, currency, dateRange, hueOf, initials, shortDate, sum, today } from '@/lib/format';
 import { COURIER_CONDITIONS, type SalesEntry } from '@/lib/models';
+import { hasSuperAdminClaim } from '@/lib/session';
 import { posApi } from '@/lib/pos-api';
 import { print } from '@/lib/print-service';
 import { toast } from '@/lib/toast';
@@ -31,6 +32,13 @@ function swatch(name: string): string {
   template: `
     <div class="space-y-4">
       <ui-page-header icon="truck" title="Courier board" subtitle="Every parcel out with a courier, and where it has got to." />
+
+      @if (ownRecordsOnly) {
+        <p class="flex items-start gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-muted" role="note">
+          <ui-icon name="info" [size]="15" class="mt-0.5 shrink-0 text-info" />
+          <span>This list shows only the parcels on invoices you created; the server limits it for your account. Reports and the dashboard cover the whole company.</span>
+        </p>
+      }
 
       <ui-filter-bar
         [(search)]="search"
@@ -145,6 +153,8 @@ function swatch(name: string): string {
   `,
 })
 export class CourierBoardPage {
+  /** The API limits `SalesEntry/Search` to the caller's own invoices unless they are a super admin (KNOWN_ISSUES B3). */
+  protected readonly ownRecordsOnly = !hasSuperAdminClaim();
   protected readonly dot = DOT;
   protected readonly currency = currency;
   protected readonly shortDate = shortDate;

@@ -19,9 +19,9 @@ Work top to bottom; a blocked task never stops the ones after it.
 
 ## P2: business workflow completion
 - [B] P2.1 Image links `{api}/uploads/{file}` + `/uploads` proxy rule (dev proxy and `web.config`). Blocked: the dev API serves no uploads (B9), so it can't be verified.
-- [ ] P2.2 Customer price list: use `CustomerItemPrice/SaveAll` for a new customer's list (one call instead of one per item)
-- [ ] P2.3 API/database health indicator from `GET /p/T` (Settings → Connection, plus a top-bar badge when it fails)
-- [ ] P2.4 Sales invoice list: tell users without admin rights that the list shows only their own invoices (B3)
+- [x] P2.2 Customer price list: use `CustomerItemPrice/SaveAll` for a new customer's list (one call instead of one per item)
+- [x] P2.3 API/database health indicator from `GET /p/T` (Settings → Connection, plus a top-bar badge when it fails)
+- [x] P2.4 Sales invoice list: tell users without admin rights that the list shows only their own invoices (B3)
 - [ ] P2.5 UI walk-through of create/edit/delete on masters, items, customers, suppliers, cash accounts, openings, price list, deposits, loans, employees (dev API, Demo-labelled data); fix what fails
 - [ ] P2.6 Sales and purchase invoice forms: re-verify edit + delete + print through the UI
 

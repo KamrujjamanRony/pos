@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { confirm } from '@/lib/confirm';
 import { addDays, currency, dateRange, downloadCsv, money, prettyDate, sum, today } from '@/lib/format';
 import type { SalesEntry } from '@/lib/models';
+import { hasSuperAdminClaim } from '@/lib/session';
 import { posApi, salesWithSettlements } from '@/lib/pos-api';
 import { print } from '@/lib/print-service';
 import { toast } from '@/lib/toast';
@@ -75,6 +76,13 @@ export const EDIT_INVOICE_PATH = '/sales/invoices/edit';
           New invoice
         </a>
       </ui-page-header>
+
+      @if (ownRecordsOnly) {
+        <p class="flex items-start gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-muted" role="note">
+          <ui-icon name="info" [size]="15" class="mt-0.5 shrink-0 text-info" />
+          <span>This list shows only the invoices you created; the server limits it for your account. Reports and the dashboard cover the whole company.</span>
+        </p>
+      }
 
       <div class="grid gap-3 sm:grid-cols-4">
         @for (tile of tiles(); track tile.label; let index = $index) {
@@ -216,6 +224,8 @@ export const EDIT_INVOICE_PATH = '/sales/invoices/edit';
   `,
 })
 export class SalesListPage {
+  /** The API limits `SalesEntry/Search` to the caller's own invoices unless they are a super admin (KNOWN_ISSUES B3). */
+  protected readonly ownRecordsOnly = !hasSuperAdminClaim();
   protected readonly columns = COLUMNS;
   protected readonly th = TH;
   protected readonly editPath = EDIT_INVOICE_PATH;

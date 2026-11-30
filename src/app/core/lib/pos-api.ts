@@ -168,6 +168,9 @@ export const posApi = {
   /** `POST /Loan/Ledger` — raw statement; normalise with `toLoanLedger`. */
   loanLedger: (filter: SearchFilter) => api.post<unknown>("Loan/Ledger", filter),
 
+  /** `GET /p/T`: API and database connectivity, e.g. `{ api: "API OK", database: "Database OK" }`. */
+  health: (): Promise<{ api?: string; database?: string }> => api.get("T", undefined, true),
+
   /** `POST /ContactMail` — `fullName`, `phone` and `message` are required. */
   contactMail: (payload: { fullName: string; phone: string; email?: string; subject?: string; message: string }) =>
     api.post("ContactMail", payload),

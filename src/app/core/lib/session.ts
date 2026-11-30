@@ -52,4 +52,14 @@ export function tokenClaims(token: string | null | undefined): Record<string, un
   }
 }
 
+/**
+ * Whether the token carries the `IsSuperAdmin` claim. **Display only**: it decides
+ * wording (e.g. that the invoice list is limited to the user's own invoices,
+ * which the API does for everyone else). It grants nothing; access comes from
+ * `userMenu` (see `permissions.ts`).
+ */
+export function hasSuperAdminClaim(stored: StoredSession | null = session.get()): boolean {
+  return String(tokenClaims(stored?.tokens.token).IsSuperAdmin ?? "").toLowerCase() === "true";
+}
+
 export const currentUserName = () => session.get()?.user.userName ?? "Aman";

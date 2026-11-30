@@ -418,8 +418,10 @@ export class PricesByCustomer {
   }
 
   /**
-   * New rates are created one by one and edited rates go up in a single PATCH —
-   * so a save never rewrites rates the user did not touch.
+   * Only the touched rows are sent, in one all-or-nothing call, so a save never
+   * rewrites rates the user did not touch and never half-saves:
+   * - any new rate → `POST SaveAll` (inserts new items, updates the others sent; needs `create`)
+   * - only edits → `PATCH` (updates only; needs `edit`)
    */
   protected async save(): Promise<void> {
     const customerId = this.customerId();
@@ -429,28 +431,17 @@ export class PricesByCustomer {
     if (invalid) return void toast.warn('Check the rates', 'Every rate must be zero or more.');
 
     this.saving.set(true);
-    const created = dirty.filter((line) => line.id === null);
-    const changed = dirty.filter((line) => line.id !== null);
+    const batch = {
+      customerId,
+      items: dirty.map((line) => ({ itemId: line.itemId, salesPrice: line.salesPrice, remarks: line.remarks })),
+      postBy: currentUserName(),
+    };
     try {
-      for (const line of created) {
-        await posApi.customerItemPrices.create({
-          customerId,
-          itemId: line.itemId,
-          salesPrice: line.salesPrice,
-          remarks: line.remarks,
-          postBy: currentUserName(),
-        });
-      }
-      if (changed.length) {
-        await posApi.updateCustomerPrices({
-          customerId,
-          items: changed.map((line) => ({ itemId: line.itemId, salesPrice: line.salesPrice, remarks: line.remarks })),
-          postBy: currentUserName(),
-        });
-      }
+      if (dirty.some((line) => line.id === null)) await posApi.saveCustomerPrices(batch);
+      else await posApi.updateCustomerPrices(batch);
       toast.success('Price list saved', `${dirty.length} rate(s) saved for ${this.customer()?.customerName ?? 'the customer'}.`);
     } catch {
-      /* surfaced by the transport; reload shows what did land */
+      /* surfaced by the transport; the call is all-or-nothing, so nothing was saved */
     } finally {
       invalidateCustomerPrices(customerId);
       await this.load(customerId);

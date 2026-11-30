@@ -71,6 +71,17 @@ const THEME_OPTIONS = [
               <dd class="truncate font-mono text-[12px] text-brand-text">{{ environment }} → {{ apiTarget }}</dd>
             </div>
             <div class="flex items-center justify-between gap-3">
+              <dt class="text-muted">Status</dt>
+              <dd class="flex items-center gap-2" aria-live="polite">
+                @switch (health().state) {
+                  @case ('checking') { <span class="text-faint">Checking…</span> }
+                  @case ('ok') { <ui-badge tone="pos">{{ health().text }}</ui-badge> }
+                  @case ('down') { <ui-badge tone="neg">{{ health().text }}</ui-badge> }
+                }
+                <button type="button" class="text-[12px] font-medium text-brand-text hover:underline" (click)="checkHealth()">Recheck</button>
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3">
               <dt class="text-muted">Signed in as</dt>
               <dd class="font-medium text-ink">{{ user()?.displayName }}</dd>
             </div>
@@ -193,6 +204,12 @@ export class SettingsPage {
 
   protected readonly name = signal(session.get()?.user.displayName ?? '');
   protected readonly phone = signal('');
+  constructor() {
+    void this.checkHealth();
+  }
+
+  /** `GET /p/T`: is the API up, and can it reach its database? */
+  protected readonly health = signal<{ state: 'checking' | 'ok' | 'down'; text: string }>({ state: 'checking', text: '' });
   protected readonly email = signal('');
   protected readonly subject = signal('Enquiry');
   protected readonly message = signal('');
@@ -261,6 +278,22 @@ export class SettingsPage {
       /* surfaced by the transport */
     } finally {
       this.sending.set(false);
+    }
+  }
+
+  protected async checkHealth(): Promise<void> {
+    this.health.set({ state: 'checking', text: '' });
+    try {
+      const status = await posApi.health();
+      const apiOk = /ok/i.test(status?.api ?? '');
+      const dbOk = /ok/i.test(status?.database ?? '');
+      this.health.set(
+        apiOk && dbOk
+          ? { state: 'ok', text: 'API and database OK' }
+          : { state: 'down', text: [status?.api || 'API: no answer', status?.database || 'Database: no answer'].join(' · ') },
+      );
+    } catch {
+      this.health.set({ state: 'down', text: 'API unreachable' });
     }
   }
 
