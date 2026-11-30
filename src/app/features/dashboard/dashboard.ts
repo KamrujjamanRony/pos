@@ -1,5 +1,6 @@
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { UiCan } from '../../shared/directives/can';
 import { addDays, currency, money, prettyDate, shortDate, sum, today } from '@/lib/format';
 import { isBackgroundRefresh, liveRefresh } from '@/lib/live-refresh';
 import { lookup, lookups } from '@/lib/lookups';
@@ -56,7 +57,7 @@ const EMPTY_BOOKS: Books = {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, UiColumns, UiDonut, UiMeter, UiIcon, UiSegmented, UiBadge, UiCard, UiEmpty, UiPageHeader, UiSkeleton, UiStat],
+  imports: [RouterLink, UiCan, UiColumns, UiDonut, UiMeter, UiIcon, UiSegmented, UiBadge, UiCard, UiEmpty, UiPageHeader, UiSkeleton, UiStat],
   template: `
     <div class="space-y-5">
       <ui-page-header icon="dashboard" title="Dashboard" [subtitle]="'Trading performance for ' + rangeLabel()">
@@ -65,7 +66,7 @@ const EMPTY_BOOKS: Books = {
           <ui-icon name="printer" [size]="17" />
           Print / PDF
         </button>
-        <a [class]="primaryLink" routerLink="/pos">
+        <a *uiCan="'create'; menu: 'Sales Entry'" [class]="primaryLink" routerLink="/pos">
           <ui-icon name="zap" [size]="17" />
           Open terminal
         </a>

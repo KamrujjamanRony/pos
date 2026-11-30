@@ -52,8 +52,4 @@ export function tokenClaims(token: string | null | undefined): Record<string, un
   }
 }
 
-/** Super admins (the `IsSuperAdmin` claim) see every screen whatever the menu grants say. */
-export function isSuperAdmin(stored: StoredSession | null): boolean {
-  return String(tokenClaims(stored?.tokens.token).IsSuperAdmin ?? "").toLowerCase() === "true";
-}
 export const currentUserName = () => session.get()?.user.userName ?? "Aman";

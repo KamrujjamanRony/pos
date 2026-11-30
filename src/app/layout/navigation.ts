@@ -3,7 +3,7 @@ import { toSignal } from "@angular/core/rxjs-interop";
 import { NavigationEnd, Router } from "@angular/router";
 import { filter, map } from "rxjs";
 import type { IconName } from "@/ui/icon";
-import { access, allows, menuForPath } from "@/lib/permissions";
+import { access, mayOpenPath } from "@/lib/permissions";
 import { watch } from "@/lib/store";
 
 type Access = ReturnType<typeof access.get>;
@@ -142,11 +142,10 @@ export const NAVIGATION: NavSection[] = [
 
 /**
  * Narrows the sidebar to the screens the user may open — the same menu grants
- * the API checks (see `permissions.ts`). "New …" links also need `create`.
+ * the API checks, by the same rule as the route guard (`mayOpenPath`).
  */
 export function filterNavigation(current: Access): NavSection[] {
-  const visible = (path: string) =>
-    allows(current, menuForPath(path), "view") && (!path.endsWith("/new") || allows(current, menuForPath(path), "create"));
+  const visible = (path: string) => mayOpenPath(current, path);
   return NAVIGATION.flatMap((section) => {
     if (section.path) return visible(section.path) ? [section] : [];
     const links = (section.links ?? []).filter((link) => visible(link.path));

@@ -1,18 +1,12 @@
 import { inject } from '@angular/core';
 import { Router, type CanActivateChildFn } from '@angular/router';
-import { access, activeMenu, allows, menuForPath } from '@/lib/permissions';
+import { access, activeMenu, mayOpenPath, menuForPath } from '@/lib/permissions';
 import { session } from '@/lib/session';
 import { toast } from '@/lib/toast';
 
-/** True when the user may open this URL: `view` on its menu, plus `create`/`edit` for the new/edit forms. */
+/** True when the signed-in user may open this URL (see `mayOpenPath`). */
 export function mayOpen(url: string): boolean {
-  const path = url.split(/[?#]/)[0];
-  const menu = menuForPath(path);
-  const current = access.get();
-  if (!allows(current, menu, 'view')) return false;
-  if (/\/new\/?$/.test(path)) return allows(current, menu, 'create');
-  if (/\/edit\/?$/.test(path)) return allows(current, menu, 'edit');
-  return true;
+  return mayOpenPath(access.get(), url);
 }
 
 /**

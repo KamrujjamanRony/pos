@@ -1,4 +1,4 @@
-import { isSuperAdmin, session, type StoredSession } from "./session";
+import { session, type StoredSession } from "./session";
 import { createStore } from "./store";
 
 /**
@@ -8,8 +8,10 @@ import { createStore } from "./store";
  * each user `view / create / edit / delete` per menu. Write endpoints check the
  * key named after their menu — `POST /p/ItemRegistration` needs `create` on
  * `Item Registration`. The login and refresh responses carry the grants as
- * `userMenu: [{ menuName, permissions }]`; super admins (`IsSuperAdmin` claim)
- * may do everything.
+ * `userMenu: [{ menuName, permissions }]`, and those grants are the only source
+ * of access — including for super admins, whose `userMenu` already lists every
+ * menu with all four actions. The `IsSuperAdmin` claim is not documented as a
+ * permission rule, so it grants nothing here.
  */
 export type Action = "view" | "create" | "edit" | "delete";
 
@@ -131,10 +133,10 @@ export function menuForPath(path: string): MenuName | null {
 }
 
 const ACTIONS: Action[] = ["view", "create", "edit", "delete"];
-type Grants = Map<MenuName, Set<Action>>;
+export type Grants = Map<MenuName, Set<Action>>;
 
-/** `"all"` for super admins, `"read"` for guests, otherwise the granted menus. */
-type Access = "all" | "read" | Grants;
+/** `"read"` for guests (the guest token is read-only), otherwise the granted menus. */
+export type Access = "read" | Grants;
 
 interface GrantedMenu {
   menuName?: string;
@@ -163,9 +165,9 @@ function readPermissions(node: GrantedMenu): Action[] {
   return list;
 }
 
-function accessOf(stored: StoredSession | null): Access {
+/** The grants a stored session carries. Exported for tests. */
+export function accessOf(stored: StoredSession | null): Access {
   if (!stored) return new Map();
-  if (isSuperAdmin(stored)) return "all";
   if (stored.user.role === "Guest") return "read";
   const grants: Grants = new Map();
   const visit = (nodes: unknown) => {
@@ -188,10 +190,32 @@ function accessOf(stored: StoredSession | null): Access {
 export const access = createStore<Access>(accessOf(session.get()));
 session.subscribe(() => access.set(accessOf(session.get())));
 
+/** Screens that need more than `view` to open. The POS terminal only raises invoices. */
+const ROUTE_ACTIONS: [path: string, action: Action][] = [["/pos", "create"]];
+
+/** The action a URL path needs on its menu: `create` for `…/new` and the POS, `edit` for `…/edit`, else `view`. */
+export function actionForPath(url: string): Action {
+  const path = (url.split(/[?#]/)[0] || "/").replace(/\/+$/, "").toLowerCase() || "/";
+  if (path.endsWith("/new")) return "create";
+  if (path.endsWith("/edit")) return "edit";
+  return ROUTE_ACTIONS.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1] ?? "view";
+}
+
+/**
+ * Whether these grants open a URL: `view` on its menu plus whatever the screen
+ * itself needs (`actionForPath`). The route guard, sidebar, command palette and
+ * in-page links all use this one rule.
+ */
+export function mayOpenPath(current: Access, url: string): boolean {
+  const menu = menuForPath(url);
+  if (!allows(current, menu, "view")) return false;
+  const action = actionForPath(url);
+  return action === "view" || allows(current, menu, action);
+}
+
 /** Pure check against a given access value; `can()` reads the live one. */
 export function allows(current: Access, menu: MenuName | null, action: Action = "view"): boolean {
   if (!menu) return true;
-  if (current === "all") return true;
   if (current === "read") return action === "view";
   if (current.get(menu)?.has(action)) return true;
   // A parent screen (a report or ledger) is viewable when any of its children is.

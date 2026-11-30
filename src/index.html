@@ -18,14 +18,8 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <script>
-      // Paint the stored theme before first render so there is no flash.
-      try {
-        var s = localStorage.getItem('biopro-pos.theme') || 'system';
-        var d = s === 'dark' || (s !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', d);
-      } catch (e) {}
-    </script>
+    <!-- Blocking on purpose: it sets the theme class before the first paint. -->
+    <script src="theme-init.js"></script>
   </head>
   <body>
     <app-root></app-root>

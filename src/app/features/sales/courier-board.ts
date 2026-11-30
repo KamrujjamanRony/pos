@@ -85,6 +85,7 @@ function swatch(name: string): string {
                     <div class="mt-2.5 flex gap-1.5">
                       @if (column.value > 1) {
                         <ui-button
+                          can="edit"
                           variant="ghost"
                           size="sm"
                           icon="chevronLeft"
@@ -96,6 +97,7 @@ function swatch(name: string): string {
                       }
                       @if (column.value < 4) {
                         <ui-button
+                          can="edit"
                           variant="soft"
                           size="sm"
                           trailingIcon="chevronRight"

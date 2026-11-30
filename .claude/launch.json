@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "pos-biopro-prod-csp",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/serve-prod.mjs", "4400"],
+      "port": 4400
+    },
+    {
       "name": "pos-biopro-angular",
       "runtimeExecutable": "npx",
       "runtimeArgs": [
