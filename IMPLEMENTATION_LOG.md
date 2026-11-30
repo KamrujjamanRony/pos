@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Fix: purchase edit wiped item sales prices
+Found during the P3.3 mobile check (POS showed ALT Reagent Kit at ৳0.00). The API copies a purchase
+line's `salesPrice` onto the item master "when sent" (docs ~line 1023). The purchase editor sent 0 for
+lines with no sales price, which zeroed the item's list price. `purchase-form.ts` now sends
+`salesPrice` only when it is above 0; `PurchaseDetail.salesPrice` is optional. Verified: re-saving
+PI26110001 through the UI (PUT 200) leaves RG-001 at ৳3,200. The dev item was restored by API PUT.
+
 ## 2026-12-01 · P2 (branch `p1-completion`)
 - P2.2 `customer-prices.ts`: atomic save. SaveAll when there are new rates, PATCH when only edits. E2E: SaveAll 200, PATCH 200, API rates correct.
 - P2.3 `settings.ts` + `posApi.health()`: GET /p/T status with Recheck. E2E: "API and database OK".

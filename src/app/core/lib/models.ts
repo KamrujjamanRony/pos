@@ -353,7 +353,8 @@ export interface ExpenseName extends Audited {
 export interface PurchaseDetail {
   itemId: Id | null;
   purchasePrice: number;
-  salesPrice: number;
+  /** Optional: when sent, the API copies it onto the item master's sales price. */
+  salesPrice?: number;
   quantity: number;
   itemName?: string;
   itemCode?: string;

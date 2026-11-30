@@ -446,10 +446,12 @@ export class PurchaseFormPage {
       receiptNo: this.receiptNo(),
       branchId: toId(this.branchId()),
       supplierId: toId(this.supplierId()),
+      // The API copies a line's salesPrice onto the item master "when sent", so a
+      // blank (0) price must not be sent: it would wipe the item's list price.
       details: details.map((line) => ({
         itemId: line.itemId,
         purchasePrice: line.purchasePrice,
-        salesPrice: line.salesPrice,
+        ...(line.salesPrice > 0 ? { salesPrice: line.salesPrice } : {}),
         quantity: line.quantity,
       })),
       discount: this.discount(),

@@ -29,7 +29,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 ## P3: POS and UX polish
 - [ ] P3.1 POS keyboard flow: scan/search → qty → customer → pay → complete → print, without the mouse; document the shortcuts
 - [ ] P3.2 Keep list filters (search, dates, status) in the URL for every document list
-- [ ] P3.3 Responsive pass at 375 / 768 / 1280 px on POS, lists, forms, palette; fix overflow
+- [~] P3.3 Responsive: at 375 px, POS, sales invoices, receipts, items and dashboard have no horizontal page overflow (dashboard's decorative glows are clipped). Tablet 768 px and the forms still to check.
 - [ ] P3.4 Accessibility pass (labels, focus order, contrast) by inspection; a full AXE run needs an added dev dependency (needs approval)
 
 ## P4: security, quality and performance
