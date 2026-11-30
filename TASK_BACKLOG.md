@@ -41,9 +41,9 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [ ] P4.5 Bundle and request review (no duplicate calls on main screens)
 
 ## Final: documentation and release readiness
-- [ ] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
-- [ ] D2 Admin and cashier workflow guides
-- [ ] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
+- [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
+- [x] D2 Admin and cashier workflows (sections 4 and 11 of both guides)
+- [x] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
 - [ ] D4 Screenshots of main screens with Demo data
 - [B] D5 Push branches to GitHub. Blocked: needs the user's explicit OK.
 - [B] D6 Production deployment. Blocked: needs the user's explicit OK, and B1/B2 fixed in the API first.

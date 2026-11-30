@@ -1,0 +1,130 @@
+# BioPro POS: user guide (English)
+
+BioPro POS runs sales, purchasing, stock, money and reports for a hospital equipment and reagent
+supplier. It works in any modern browser (Chrome, Edge, Firefox) on desktop, tablet or phone.
+
+> বাংলা সংস্করণ: [`USER_GUIDE.bn.md`](USER_GUIDE.bn.md)
+
+## 1. Signing in and out
+
+1. Open the BioPro POS address your administrator gave you.
+2. Enter your **username** and **password**, then **Sign in**. Forgot it? Type your username and choose
+   **Forgot password?**; reset instructions are sent by the server.
+3. **Explore as guest** opens a read-only session: you can look, not change anything.
+4. Sign out from your name in the top-right corner, or **Settings → Session**. **Sign out of all
+   devices** ends every session you have (a lost phone, a shared till); other devices stop within 15 minutes.
+
+You stay signed in while you work: the session renews itself in the background. After a long break you
+may be asked to sign in again.
+
+## 2. What you can see and do
+
+Your administrator grants each user, per screen, **view**, **create**, **edit** and **delete**.
+- Screens you can't view don't appear in the menu, and opening their address takes you to the Dashboard
+  with a "No access" message.
+- Buttons you aren't allowed to use (New, Edit, Delete) are hidden.
+- The **POS terminal** needs *create* on Sales Entry.
+- The server checks every change as well, so a missing permission can never be bypassed.
+
+If you are not an administrator, the **Sales invoices** list shows only the invoices you created (a
+note says so). The Dashboard and Reports show company-wide figures.
+
+## 3. Finding anything: Ctrl + K
+
+Press **Ctrl + K** (⌘ K on Mac) anywhere.
+- Type a screen name ("receipts", "stock") and press **Enter**.
+- Type a **document number** to open it directly. Supported numbers:
+  `BLI…` sales invoice, `SR…` sales return, `PI…` purchase, `PR…` purchase return, `ST…` stock transfer,
+  `FT…` fund transfer, `DP…` deposit, `WD…` withdrawal, `LN…` loan voucher, `RC…` receipt, `PY…` supplier payment.
+  You see a summary (date, party, totals, lines) with **Edit** (if you may), **Print** and **Show in list**.
+  **Esc** goes back.
+
+## 4. Cashier workflow: selling at the POS terminal
+
+1. Open **POS Terminal**. Scan a barcode or type an item code or name in the search box; or tap an item card.
+   Category chips filter the cards.
+2. Open **Review & pay** to see the cart. Change quantities with − / +, or remove a line.
+3. Pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
+   "agreed rate".
+4. Optionally set **Sold by** (employee) and **Referred by**, and a **Discount** (percent at the POS; the full invoice form also takes a Tk amount).
+5. Choose the payment **Mode**: *Cash* or *Bank*, and the **Account**. Enter **Amount received**, or press
+   **Exact**. Anything not received stays as due on the invoice. (Cash and Bank are the only payment modes the
+   system supports.)
+6. **Complete sale**. You get the invoice number (`BLI…`) with **Print receipt**, **A4 invoice** and **New sale**.
+
+The server refuses a sale if the branch doesn't hold enough stock ("insufficient stock"), and if more is received
+than the invoice total.
+
+## 5. Sales, returns and courier
+
+- **Sales → Invoices**: every invoice with date filters, *Carrying a due* / *Fully settled*. The **Due**
+  column takes later receipts into account. Open an invoice to view it, **print** it, or **edit** it (the
+  whole invoice is re-saved; stock is re-posted).
+- **New invoice**: the full-screen form for credit and courier sales (courier, condition, serial numbers).
+- **Sales returns → Record a sales return**: pick the original invoice and set the quantities coming back,
+  plus any refund. **Edit** a saved return from its row: the invoice stays the same.
+- **Courier board**: move parcels between stages (needs *edit* on Sales Entry).
+
+## 6. Purchasing
+
+- **Purchase → New purchase**: supplier, branch, lines (purchase price, optional sales price, quantity),
+  discount, amount paid and account. Saving puts the stock on the shelf and updates each item's latest
+  purchase price (and its sales price, when you enter one).
+- **Purchase returns**: pick the goods receipt, set what goes back, cash recovered. Editable afterwards.
+
+## 7. Stock
+
+- **Stock balance**: opening, in, out and balance per item, by branch and "as on" date, with value at cost.
+- **Stock ledger**: every movement in document order.
+- **Stock transfers**: move items between branches; **edit** or **print the challan** from the row.
+- **Opening stock**: starting quantities per branch.
+
+## 8. Money
+
+- **Receipts** (from customers) and **Payments** (to suppliers): choose the party; their open invoices
+  appear; type an amount and **Auto-allocate** or set each line. Anything not allocated is kept *on
+  account* (an advance). **Edit** keeps the party and shows this voucher's own allocations.
+- **Customer / Supplier ledger**: balances, and a statement per party.
+- **Cash book**: what every document did to each cash and bank account.
+- **Cash in hand / Bank entry**: the accounts and their opening balances.
+- **Fund transfers**: cash ↔ bank; **edit** or **print** from the row.
+- **Deposits & withdrawals**: capital in, expenses and drawings out (a withdrawal can be filed to an expense).
+
+## 9. Loans and expenses
+
+- **Loans → Vouchers**: loan taken, repaid, given, collected; **Balance** and **Ledger** per party.
+- **Expenses**: heads (e.g. Utilities) and names (e.g. Electricity bill); the **Expense report** groups withdrawals.
+
+## 10. Reports and dashboard
+
+Dashboard: net sales, gross profit, receivables, cash & bank, sales by day, category mix, best sellers,
+reorder watchlist. Reports: daily sales, gross profit, top items, staff & referral. Every list and report has
+**Export to CSV** and **Print / PDF**.
+
+## 11. Administrator workflow
+
+1. **Administration → Menu registry**: the screens the API knows; keep them active.
+2. **Users & access → New user**: username, password, active. Tick the screens and, per screen, view /
+   create / edit / delete. A cashier typically needs *Sales Entry* view + create (and Sales Return if
+   they take returns). A read-only auditor gets *view* only.
+3. **Basic Setup**: branches, couriers, departments, categories, units, brands, origins, areas, referral sources.
+4. **Items, customers, suppliers**: register them before trading; set customer price lists if you agree rates.
+5. **Cash in hand / Bank entry**: create accounts with opening balances before taking money.
+6. **Settings**: theme, connection status (**API and database OK**), and the **print letterhead** (business
+   name, address, phone) that heads every printed document.
+
+## 12. Printing
+
+Every **Print** opens the browser's print dialog. Choose a printer, or **Save as PDF**. Receipts fit thermal
+printers; invoices and vouchers print on A4.
+
+## 13. When something goes wrong
+
+| Message | What it means |
+|---|---|
+| No access | Your account lacks the permission for that screen. Ask the administrator. |
+| You do not have *edit* permission on … | The action needs a permission you don't have. |
+| Insufficient stock | The branch doesn't hold enough of an item. |
+| Cannot reach the server | Network or API down. Check **Settings → Connection → Recheck**. |
+| Your session has expired | Sign in again. |
+| No sales invoice has this number | The number typed in Ctrl+K doesn't exist. |
