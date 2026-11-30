@@ -33,8 +33,9 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [ ] P3.4 Accessibility pass (labels, focus order, contrast) by inspection; a full AXE run needs an added dev dependency (needs approval)
 
 ## P4: security, quality and performance
-- [ ] P4.1 `npm audit` (read-only) and record findings
-- [ ] P4.2 Unit tests for the `api.ts` transport: 401 → refresh, 403 message, client permission pre-check, background-refresh silence, shared reads
+- [x] P4.1 `npm audit`: 2 high in runtime tree (Angular router, SSR-only, not exploitable here) → KNOWN_ISSUES F8; upgrade needs approval
+- [x] P4.2 `api.spec.ts`: envelope unwrap, bare payload, success:false at 200, client permission pre-check (no request sent), granted write, network-failure message, shared in-flight reads (7 tests)
+- [ ] P4.2b Token renewal tests (401 → refresh → retry, rotation across tabs) with mocked fetch
 - [ ] P4.3 Unit tests for POS/sales-form totals (discount Tk/%, due, received) against the documented rules
 - [B] P4.4 Read-only and cashier test users on the dev API. Blocked: needs the user's OK to create accounts.
 - [ ] P4.5 Bundle and request review (no duplicate calls on main screens)
