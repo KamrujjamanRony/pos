@@ -2,14 +2,11 @@
 
 - **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `git log -1` (session-1
   checkpoint commit, after `5cc2404` docs).
-- **Last completed:** P1 (edit screens, Ctrl+K preview), P2.2–P2.6, P4.1–P4.2, fix for purchase edit wiping item
-  sales prices, docs D1–D3.
-- **Current incomplete task:** **P3.1**: POS keyboard flow. Then P3.2 (URL-synced list filters), P3.3 (tablet
-  768 px + forms), P4.3 (POS/sales-form totals tests; extract a pure `invoiceTotals()` first), P4.2b (token
-  renewal tests), P3.4 (accessibility by inspection), P4.5 (request/bundle review), D4 (screenshots), P2.3b (optional).
-- **Files for P3.1:** `src/app/features/pos/pos-terminal.ts` (781 lines). Check: focus lands in the search box;
-  Enter adds the first match; the cart opens from the keyboard; Tab order through customer → mode → account →
-  received → Complete; Esc closes panels; document the shortcuts in both user guides (§4).
+- **Last completed:** P3.1 POS keyboard flow (on top of P1, P2.2–P2.6, P4.1–P4.2, the purchase-price fix, docs D1–D3).
+- **Current incomplete task:** **P3.2**: keep list filters (search, from/to, status) in the URL for the document
+  lists. Extend `shared/route-search.ts` (two-way: write `q`/`from`/`to` back with `replaceUrl`, debounced), then
+  wire the 9 lists that already call `openFromRoute`. Next: P3.3 (tablet 768 px + forms), P4.3 (totals tests:
+  extract a pure `invoiceTotals()` from `pos-terminal.ts` / `sales-form.ts`), P4.2b, P3.4, P4.5, D4, P2.3b.
 - **Tests run:** `npx ng test --watch=false` → 60/60. `npx ng build` → OK. No failing tests.
 - **API references:** docs `README.md`: SalesEntry ~1133–1265 (totals rules: discountAmount, netTotal, totalDue;
   money 2 dp, quantity 3 dp), PurchaseEntry ~938–1025 (salesPrice copied to item master *when sent*).

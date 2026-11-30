@@ -52,8 +52,10 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
               <ui-icon name="barcode" [size]="16" />
             </span>
             <input
+              #searchBox
               uiAutofocus
               type="search"
+              aria-keyshortcuts="F2 /"
               enterkeyhint="search"
               class="ctl pl-9"
               placeholder="Scan a code or search the catalogue…"
@@ -393,6 +395,14 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
           <ui-button variant="primary" size="lg" [block]="true" icon="checkCircle" [disabled]="!lines().length" [loading]="saving()" (pressed)="checkout()">
             Complete sale
           </ui-button>
+          <!-- Keyboard-first: the shortcuts handled in onKey(). -->
+          <p class="mt-2 hidden flex-wrap justify-center gap-x-3 gap-y-1 text-[11px] text-faint sm:flex">
+            <span><kbd class="rounded border border-line px-1 font-mono text-[10px] text-muted">F2</kbd> search</span>
+            <span><kbd class="rounded border border-line px-1 font-mono text-[10px] text-muted">F3</kbd> customer</span>
+            <span><kbd class="rounded border border-line px-1 font-mono text-[10px] text-muted">F4</kbd> received</span>
+            <span><kbd class="rounded border border-line px-1 font-mono text-[10px] text-muted">F9</kbd> complete</span>
+            <span><kbd class="rounded border border-line px-1 font-mono text-[10px] text-muted">Esc</kbd> close</span>
+          </p>
         </div>
       </div>
     </div>
@@ -404,7 +414,7 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
         role="dialog"
         aria-modal="true"
         aria-label="Sale completed"
-        (click)="lastInvoice.set(null)"
+        (click)="newSale()"
       >
         <div #receipt class="animate-pop w-full max-w-sm overflow-hidden rounded-2xl border border-line bg-surface shadow-float" (click)="$event.stopPropagation()">
           <div class="flex flex-col items-center gap-3 border-b border-line px-6 py-7 text-center">
@@ -441,7 +451,7 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
             </div>
             <div class="flex gap-2">
               <a [class]="outlineLink + ' flex-1'" routerLink="/sales/invoices">Open invoice list</a>
-              <ui-button variant="primary" [block]="true" (pressed)="lastInvoice.set(null)">New sale</ui-button>
+              <ui-button variant="primary" [block]="true" (pressed)="newSale()">New sale</ui-button>
             </div>
           </div>
         </div>
@@ -490,6 +500,7 @@ export class PosTerminalPage {
   private readonly cartTrigger = viewChild<ElementRef<HTMLButtonElement>>('cartTrigger');
   private readonly cartClose = viewChild<ElementRef<HTMLButtonElement>>('cartClose');
   private readonly receipt = viewChild<ElementRef<HTMLElement>>('receipt');
+  private readonly searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
 
   protected readonly prices = customerPrices(() => this.customerId()).book;
 
@@ -643,11 +654,63 @@ export class PosTerminalPage {
     if (restoreFocus) this.cartTrigger()?.nativeElement.focus();
   }
 
-  /** Escape dismisses the receipt first, then the cart sheet — unless a popup inside already used it. */
+  /**
+   * Keyboard-first selling:
+   * F2 or / → search · F3 → customer · F4 → amount received · F9 or Ctrl+Enter → complete sale ·
+   * Esc → close the receipt (starting a new sale) or the cart sheet, unless a popup inside already used it.
+   * On narrow screens the cart is a sheet, so F3/F4/F9 open it first.
+   */
   protected onKey(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
-    if (this.lastInvoice()) this.lastInvoice.set(null);
-    else if (this.cartOpen()) this.closeCart();
+    if (event.defaultPrevented) return;
+    const typing = event.target instanceof HTMLElement && !!event.target.closest('input, textarea, select, [contenteditable=true]');
+    if (event.key === 'Escape') {
+      if (this.lastInvoice()) this.newSale();
+      else if (this.cartOpen()) this.closeCart();
+      return;
+    }
+    // While the receipt is up, its own buttons own the keyboard.
+    if (this.lastInvoice()) return;
+    if (event.key === 'F2' || (event.key === '/' && !typing)) {
+      event.preventDefault();
+      this.focusSearch();
+    } else if (event.key === 'F3') {
+      event.preventDefault();
+      this.focusInCart('pos-customer');
+    } else if (event.key === 'F4') {
+      event.preventDefault();
+      this.focusInCart('pos-received', true);
+    } else if (event.key === 'F9' || (event.key === 'Enter' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      if (this.lines().length && !this.saving()) void this.checkout();
+    }
+  }
+
+  /** Clears the receipt and puts the cursor back in the search box for the next customer. */
+  protected newSale(): void {
+    this.lastInvoice.set(null);
+    this.focusSearch();
+  }
+
+  private focusSearch(): void {
+    if (this.cartOpen()) this.closeCart(false);
+    requestAnimationFrame(() => {
+      const box = this.searchBox()?.nativeElement;
+      box?.focus();
+      box?.select();
+    });
+  }
+
+  /** Focuses a control in the cart, opening the sheet first on narrow screens. */
+  private focusInCart(id: string, select = false): void {
+    if (!matchMedia('(min-width: 80rem)').matches && !this.cartOpen()) this.cartOpen.set(true);
+    // Twice: once for the sheet to render, once for its contents.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const control = document.getElementById(id);
+        control?.focus();
+        if (select && control instanceof HTMLInputElement) control.select();
+      }),
+    );
   }
 
   /** Growing the window to desktop puts the cart back in its column, so drop the sheet. */

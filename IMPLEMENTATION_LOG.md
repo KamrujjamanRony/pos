@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P3.1 POS keyboard flow (session 2)
+`features/pos/pos-terminal.ts`: `onKey()` handles F2 or / (search), F3 (customer), F4 (received, selected),
+F9 or Ctrl+Enter (checkout), Esc (receipt → `newSale()` refocuses search; else close the cart sheet). F3/F4/F9 open
+the cart sheet on screens narrower than 80rem first. Visible kbd hints under Complete sale; `aria-keyshortcuts` on
+search. Verified with real key presses on the dev API: RG-001 → Enter → F3 Shanti → F4 2000 → F9 →
+BLI26120001 (due 1,000) → Esc → focus back in search. Then deleted BLI26120001 through the list (DELETE 200, RG-001
+back to 41), which also covers the invoice-delete path left open in P2.6.
+
 ## 2026-12-01 · Fix: purchase edit wiped item sales prices
 Found during the P3.3 mobile check (POS showed ALT Reagent Kit at ৳0.00). The API copies a purchase
 line's `salesPrice` onto the item master "when sent" (docs ~line 1023). The purchase editor sent 0 for

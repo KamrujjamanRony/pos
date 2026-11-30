@@ -52,6 +52,19 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
    system supports.)
 6. **Complete sale**. You get the invoice number (`BLI…`) with **Print receipt**, **A4 invoice** and **New sale**.
 
+**Keyboard shortcuts at the POS** (no mouse needed):
+
+| Key | Does |
+|---|---|
+| **F2** or **/** | Back to the search box (scan or type; **Enter** adds the first match) |
+| **F3** | Customer picker (**Enter** opens it, type to filter, **Enter** chooses) |
+| **F4** | Amount received (the amount is selected; just type) |
+| **F9** or **Ctrl + Enter** | Complete sale |
+| **Enter** on the receipt | Print receipt |
+| **Esc** | Close the receipt and start a new sale, or close the cart panel |
+
+On a narrow screen the cart is a panel at the bottom; F3, F4 and F9 open it for you.
+
 The server refuses a sale if the branch doesn't hold enough stock ("insufficient stock"), and if more is received
 than the invoice total.
 

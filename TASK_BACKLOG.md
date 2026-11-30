@@ -27,7 +27,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P2.6 Sales and purchase invoice editors re-saved with PUT 200 and returned to their lists; invoice print via `open=print`; balances unchanged. Invoice delete not exercised (same transport as the verified deletes; kept the demo data).
 
 ## P3: POS and UX polish
-- [ ] P3.1 POS keyboard flow: scan/search → qty → customer → pay → complete → print, without the mouse; document the shortcuts
+- [x] P3.1 POS keyboard flow: F2 or / search, F3 customer, F4 received, F9 or Ctrl+Enter complete, Esc → new sale with focus back in search; shortcut hints under Complete sale; documented in both guides. E2E: a keyboard-only sale (BLI26120001, part paid), then deleted through the list (stock restored).
 - [ ] P3.2 Keep list filters (search, dates, status) in the URL for every document list
 - [~] P3.3 Responsive: at 375 px, POS, sales invoices, receipts, items and dashboard have no horizontal page overflow (dashboard's decorative glows are clipped). Tablet 768 px and the forms still to check.
 - [ ] P3.4 Accessibility pass (labels, focus order, contrast) by inspection; a full AXE run needs an added dev dependency (needs approval)
