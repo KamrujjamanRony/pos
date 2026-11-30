@@ -1,13 +1,14 @@
 # Next session checkpoint
 
 - **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `e7c436d` (P3.3), or newer per `git log -1`.
-- **Last completed:** P3.3 responsive pass (modal width bug fixed), after P3.2 and P3.1.
-- **Current incomplete task:** **P4.3**: extract a pure `invoiceTotals(lines, discount, discountType, received)`
-  into `core/lib/` (used by `pos-terminal.ts` and `sales-form.ts`, which compute it inline today), and test it against
-  the docs' rules (README ~1215–1230): line total = qty × price; total = sum; discountAmount = Tk ? discount :
-  total × discount ÷ 100; netTotal = total − discountAmount; totalDue = netTotal − received; money 2 dp. Then P4.2b
-  (token renewal tests), P3.4 (accessibility by inspection), P4.5 (request/bundle review), D4 (screenshots), P2.3b.
-- **Tests run:** `npx ng test --watch=false` → 66/66. `npx ng build` → OK. No failing tests.
+- **Last completed:** P3.3, plus the first half of P4.3 (`invoiceTotals()` written and tested, 74/74).
+- **Current incomplete task:** **finish P4.3**: replace the inline computeds in `features/pos/pos-terminal.ts`
+  (~519–529: gross, discountValue, net, change; checkout sends `receiveAmount: Math.min(shownReceived, net)`) and
+  `features/sales/sales-form.ts` (~371–378: gross, discountValue, net, due) with one `totals = computed(() =>
+  invoiceTotals(lines, discount, discountType, received, giveChange))` (POS: giveChange=true). Keep the template names
+  (gross/net/...) as computeds reading `totals()`. Before saving, `toast.warn` with `describeInvoiceProblem` if
+  `problems.length`. Then the browser check (POS sale + invoice form) and commit. After that: P4.2b, P3.4, P4.5, D4, P2.3b.
+- **Tests run:** `npx ng test --watch=false` → 74/74. Build not re-run since P3.3 (no app code changed yet).
 - **API references:** docs `README.md`: SalesEntry ~1133–1265 (totals rules: discountAmount, netTotal, totalDue;
   money 2 dp, quantity 3 dp), PurchaseEntry ~938–1025 (salesPrice copied to item master *when sent*).
 - **Known risks:** B1 anonymous reads, B2 JWT audience (blockers for real data); B3 sales list per user;
