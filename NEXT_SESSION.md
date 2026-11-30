@@ -1,6 +1,6 @@
 # Next session checkpoint
 
-- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `a8e01e6` (P3.1), or newer per `git log -1`.
+- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `e8c4f23` (P3.2), or newer per `git log -1`.
 - **Last completed:** P3.2 filters in the URL (and P3.1 keyboard POS before it).
 - **Current incomplete task:** **P3.3**: tablet 768 px check of POS, lists, forms (modals), the Ctrl+K preview; fix
   overflow or clipped controls. Then P4.3 (extract a pure `invoiceTotals()` used by `pos-terminal.ts` and `sales-form.ts`,
