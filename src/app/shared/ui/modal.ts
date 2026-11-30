@@ -100,11 +100,13 @@ export class UiModal {
     const base = 'm-0 max-h-none max-w-none overflow-hidden overscroll-contain bg-transparent p-0 text-ink';
     return this.variant() === 'drawer'
       ? `${base} drawer fixed inset-0 flex h-full w-full justify-end`
-      : `${base} fixed inset-0 grid h-full w-full place-items-center p-3 sm:p-4`;
+      : // grid-cols-1 = minmax(0, 1fr): an implicit grid column grows to its content's max width,
+        // so one long, unwrapped subheading used to push the panel past a phone's edge.
+        `${base} fixed inset-0 grid h-full w-full grid-cols-1 place-items-center p-3 sm:p-4`;
   });
 
   protected readonly panelClass = computed(() => {
-    const shared = 'modal-panel flex flex-col bg-surface shadow-float ring-1 ring-line';
+    const shared = 'modal-panel flex min-w-0 flex-col bg-surface shadow-float ring-1 ring-line';
     return this.variant() === 'drawer'
       ? `${shared} h-full w-full ${SIZES[this.size()]} rounded-l-2xl`
       : `${shared} max-h-[calc(100dvh-1.5rem)] w-full ${SIZES[this.size()]} rounded-2xl sm:max-h-[88dvh]`;

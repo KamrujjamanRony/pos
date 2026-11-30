@@ -2,6 +2,14 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P3.3 Responsive pass (session 2)
+Sweeps: 46 screens at 768 px (no page overflow); 13 editors + confirm + Ctrl+K at 768 and 375 px.
+**Bug fixed:** on phones every modal panel was 489 px wide in a 375 px screen (cut off, Save off-screen), because the
+dialog's `grid place-items-center` sized its implicit column to the max-content width of the one-line `truncate`
+subheading. `shared/ui/modal.ts`: `grid-cols-1` on the shell and `min-w-0` on the panel. Same `grid-cols-1` on the POS
+receipt overlay (`pos-terminal.ts`) and the overlay layer (`shared/ui/overlays.ts`). After: panels 12–363 px, Save
+visible; desktop widths unchanged (branch 448 px, item 896 px).
+
 ## 2026-12-01 · P3.2 Filters kept in the URL (session 2)
 `shared/route-search.ts`: `openFromRoute` now syncs both ways. Reading: `filtersFromParams` (a full address with `to`
 restores the exact range; a document link only widens `from`). Writing: `paramsFromFilters` (defaults left out),

@@ -410,7 +410,7 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
     <!-- Receipt confirmation -->
     @if (lastInvoice(); as invoice) {
       <div
-        class="animate-fade fixed inset-0 z-[95] grid place-items-center bg-black/60 p-4"
+        class="animate-fade fixed inset-0 z-[95] grid grid-cols-1 place-items-center bg-black/60 p-4"
         role="dialog"
         aria-modal="true"
         aria-label="Sale completed"

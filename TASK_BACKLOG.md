@@ -29,7 +29,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 ## P3: POS and UX polish
 - [x] P3.1 POS keyboard flow: F2 or / search, F3 customer, F4 received, F9 or Ctrl+Enter complete, Esc → new sale with focus back in search; shortcut hints under Complete sale; documented in both guides. E2E: a keyboard-only sale (BLI26120001, part paid), then deleted through the list (stock restored).
 - [x] P3.2 Filters in the URL for the 9 document lists: `q`, `from`/`to` (both written when either moves), plus `status` (sales, purchases), `type`/`mode` (deposits), `type` (loans). Written with replaceUrl after 300 ms; defaults left out; a reload or shared link restores the view; Ctrl+K links reset unnamed filters so the document shows. Tests: `route-search.spec.ts`.
-- [~] P3.3 Responsive: at 375 px, POS, sales invoices, receipts, items and dashboard have no horizontal page overflow (dashboard's decorative glows are clipped). Tablet 768 px and the forms still to check.
+- [x] P3.3 Responsive: all 46 screens at 768 px and 5 main screens at 375 px have no horizontal overflow. 13 editors, the confirm dialog and the Ctrl+K preview fit at 768 and 375 px. **Fixed:** at phone width every modal was 489 px wide (the grid column grew to the unwrapped subheading), so Save was cut off; the modal, POS receipt and overlay layers now use `grid-cols-1`.
 - [ ] P3.4 Accessibility pass (labels, focus order, contrast) by inspection; a full AXE run needs an added dev dependency (needs approval)
 
 ## P4: security, quality and performance

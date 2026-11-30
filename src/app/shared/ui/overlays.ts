@@ -153,7 +153,7 @@ export class UiConfirmHost {
   protected readonly pending = watch(pendingConfirm);
   private readonly layer = viewChild<ElementRef<HTMLElement>>('layer');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
-  protected readonly layerClass = `${POPOVER_RESET} animate-fade fixed inset-0 z-[110] grid h-dvh w-dvw place-items-center bg-black/55 p-4`;
+  protected readonly layerClass = `${POPOVER_RESET} animate-fade fixed inset-0 z-[110] grid h-dvh w-dvw grid-cols-1 place-items-center bg-black/55 p-4`;
 
   constructor() {
     topLayer(

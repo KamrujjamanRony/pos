@@ -1,11 +1,12 @@
 # Next session checkpoint
 
 - **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `e8c4f23` (P3.2), or newer per `git log -1`.
-- **Last completed:** P3.2 filters in the URL (and P3.1 keyboard POS before it).
-- **Current incomplete task:** **P3.3**: tablet 768 px check of POS, lists, forms (modals), the Ctrl+K preview; fix
-  overflow or clipped controls. Then P4.3 (extract a pure `invoiceTotals()` used by `pos-terminal.ts` and `sales-form.ts`,
-  test it against the docs' rules: line total, total, discountAmount Tk/%, netTotal, totalDue; 2 dp), P4.2b (token
-  renewal tests), P3.4 (accessibility by inspection), P4.5 (request/bundle review), D4 (screenshots), P2.3b (optional).
+- **Last completed:** P3.3 responsive pass (modal width bug fixed), after P3.2 and P3.1.
+- **Current incomplete task:** **P4.3**: extract a pure `invoiceTotals(lines, discount, discountType, received)`
+  into `core/lib/` (used by `pos-terminal.ts` and `sales-form.ts`, which compute it inline today), and test it against
+  the docs' rules (README ~1215–1230): line total = qty × price; total = sum; discountAmount = Tk ? discount :
+  total × discount ÷ 100; netTotal = total − discountAmount; totalDue = netTotal − received; money 2 dp. Then P4.2b
+  (token renewal tests), P3.4 (accessibility by inspection), P4.5 (request/bundle review), D4 (screenshots), P2.3b.
 - **Tests run:** `npx ng test --watch=false` → 66/66. `npx ng build` → OK. No failing tests.
 - **API references:** docs `README.md`: SalesEntry ~1133–1265 (totals rules: discountAmount, netTotal, totalDue;
   money 2 dp, quantity 3 dp), PurchaseEntry ~938–1025 (salesPrice copied to item master *when sent*).
