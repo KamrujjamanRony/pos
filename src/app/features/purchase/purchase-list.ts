@@ -1,4 +1,4 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { UiCan } from '../../shared/directives/can';
 import { RouterLink } from '@angular/router';
@@ -242,8 +242,15 @@ export class PurchaseListPage {
   protected readonly store = new ListStore<PurchaseEntry>((filter) => purchasesWithSettlements(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.invoiceNo,
+    view: (row) => this.selected.set(row),
+    print: (row) => this.printEntry(row),
+  });
   protected readonly to = signal(today());
   protected readonly status = signal<Status>('all');
   protected readonly selected = signal<PurchaseEntry | null>(null);

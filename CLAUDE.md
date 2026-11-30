@@ -56,3 +56,16 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 - Use the `providedIn: 'root'` option for singleton services
 - Prefer the `@Service` decorator over `@Injectable({providedIn: 'root'})` for new singleton services (Angular v22+)
 - Use the `inject()` function instead of constructor injection
+
+## Project continuity (read first in every session)
+
+Work resumes from tracked files at the repo root. At the start of a session read, in order:
+`PROJECT_STATUS.md`, `TASK_BACKLOG.md`, `NEXT_SESSION.md`, `KNOWN_ISSUES.md`, `API_COVERAGE.md`,
+`IMPLEMENTATION_LOG.md`. Then check `git status`, the branch and the recent commits, and continue from the
+first incomplete task in `TASK_BACKLOG.md`. Update these files (and `NEXT_SESSION.md` especially)
+after every milestone and before ending a session.
+
+- API contracts: `D:\IIS\pos\docs\30-11-2026\docs\README.md` and the Postman collection beside it
+  are the source of truth. Never invent endpoints, fields or rules.
+- Dev API: `http://localhost:1005/p` (proxied as `/api` by `ng serve`). Test data lives only there.
+- Never push, deploy, create accounts, or touch real/production data without the user's explicit OK.

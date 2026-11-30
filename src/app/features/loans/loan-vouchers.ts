@@ -1,4 +1,4 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { confirm } from '@/lib/confirm';
@@ -317,8 +317,15 @@ export class LoanVouchersPage {
   protected readonly store = new ListStore<LoanVoucher>((filter) => posApi.loans.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -90));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.voucherNo,
+    edit: (row) => this.openEditor(row),
+    print: (row) => this.printVoucher(row),
+  });
   protected readonly to = signal(today());
   protected readonly typeFilter = signal<'' | LoanType>('');
   protected readonly partyFilter = signal<Key>(null);

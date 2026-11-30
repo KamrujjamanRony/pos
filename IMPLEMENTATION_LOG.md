@@ -1,0 +1,35 @@
+# Implementation log
+
+Newest first. Each entry: what changed, where, and how it was verified.
+
+## 2026-12-01 · P1 (branch `p1-completion`)
+- **Edit screens** for Receipt/Payment (`features/parties/settlement.ts`), Sales Return
+  (`features/sales/sales-returns.ts`), Purchase Return (`features/purchase/purchase-returns.ts`), Stock
+  Transfer (`features/stock/stock-transfers.ts`), Fund Transfer (`features/cash-bank/fund-transfers.ts`).
+  Each list row has an Edit button (`can="edit"`); the editor opens pre-filled and saves with `PUT`.
+  - Receipts/payments: `editableAllocations()` adds the voucher's own allocations back onto
+    `Outstanding` (which counts them as paid and drops fully settled invoices). Party is locked on edit.
+  - Returns: the original invoice/purchase is fetched (`GET /{id}`) to rebuild the grid; this return's
+    quantities are filled in. Discount saved elsewhere is preserved. Unlinked returns get a clear message.
+  - Fund transfers gained a print voucher.
+  - Verified on the dev API: receipt edit persisted (remarks changed, allocation 100,000 kept); the other
+    five re-saved unchanged with `PUT` 200; stock, customer, supplier and cash balances identical after.
+- **Ctrl+K document details**: `core/lib/document-lookup.ts` (`findDocument`, `summarizeDocument`,
+  `documentLink`, `DocumentLookupError`) and `layout/command-palette.ts` (preview panel, Edit when the
+  menu's `edit` is granted, Print, Show in list, Back/Escape, per-number cache). Number pattern tightened to
+  prefix + 8 or more digits.
+  `shared/route-search.ts` `openFromRoute()` lets 9 lists run `view|edit|print` once the document loads,
+  then removes `open` from the URL. Verified: PI → edit page, ST → print (iframe captured, carries the
+  number), SR → edit form, unknown number → "No sales invoice has this number."
+- Models: voucher lines carry `invoiceDate`/`invoiceNetTotal`; `SalesReturn.discountType`.
+- Tests: 53/53 (new `document-lookup.spec.ts`, `settlement.spec.ts`). Production build OK (initial 90.8 kB transferred).
+
+## 2026-12-01 · P0 (branch `p0-security`, 682b1e5)
+Grants from `userMenu` only; `mayOpenPath`/`actionForPath`; `/pos` needs create; CSP + Permissions-Policy;
+`theme-init.js`; critical CSS inlining off; `permissions.spec.ts`; `scripts/serve-prod.mjs`. Verified: 46
+screens under CSP with no violations; restricted user checks.
+
+## 2026-12-01 · Baseline (branch `biopro`, c2021cf)
+Git set up on top of GitHub history (`KamrujjamanRony/pos`, `main` untouched). Earlier work (11-30/12-01): dev/prod
+environments, permission mirror, lookup revalidation, invoice due net of vouchers, ContactMail body,
+logout-all, Ctrl+K document numbers. Audit: `docs/AUDIT-2026-12-01.md`.

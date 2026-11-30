@@ -456,6 +456,7 @@ export interface SalesReturn extends Audited {
   salesEntryId: Id | null;
   details: SalesDetail[];
   discount: number;
+  discountType?: DiscountType;
   refundAmount: number;
   paymentMode: PaymentMode;
   paymentAccountId: Id | null;
@@ -574,6 +575,8 @@ export interface ReceiptDetail {
   salesEntryId: Id | null;
   amount: number;
   invoiceNo?: string;
+  invoiceDate?: string;
+  invoiceNetTotal?: number;
 }
 
 export interface Receipt extends Audited {
@@ -594,6 +597,8 @@ export interface PaymentDetail {
   purchaseEntryId: Id | null;
   amount: number;
   invoiceNo?: string;
+  invoiceDate?: string;
+  invoiceNetTotal?: number;
 }
 
 export interface PaymentVoucher extends Audited {

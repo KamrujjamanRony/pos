@@ -1,8 +1,8 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, signal, untracked, type WritableSignal } from '@angular/core';
 import { confirm } from '@/lib/confirm';
-import { addDays, currency, dateRange, downloadCsv, sum, today } from '@/lib/format';
+import { addDays, amountInWords, currency, dateRange, downloadCsv, prettyDate, sum, today } from '@/lib/format';
 import { lookupStore, lookups } from '@/lib/lookups';
 import type { FundTransfer, PaymentMode } from '@/lib/models';
 import { posApi } from '@/lib/pos-api';
@@ -77,14 +77,20 @@ interface Side {
         [actions]="actions"
       />
       <ng-template #actions let-row>
+        <ui-button variant="ghost" size="icon" icon="printer" [ariaLabel]="'Print transfer ' + row.transferNo" (pressed)="printVoucher(row)" />
+        <ui-button can="edit" variant="ghost" size="icon" icon="edit" [ariaLabel]="'Edit transfer ' + row.transferNo" (pressed)="openEdit(row)" />
         <ui-button can="delete" variant="ghost" size="icon" icon="trash" ariaLabel="Delete transfer" (pressed)="remove(row)" />
       </ng-template>
 
       <ui-modal
         [(open)]="editorOpen"
         size="md"
-        heading="New fund transfer"
-        subheading="One account is credited and the other debited on the same date."
+        [heading]="editing() ? 'Edit ' + editing()!.transferNo : 'New fund transfer'"
+        [subheading]="
+          editing()
+            ? 'Saving rewrites both cash book rows. The number stays the same.'
+            : 'One account is credited and the other debited on the same date.'
+        "
       >
         <div class="space-y-4">
           <ui-field label="Transfer date" for="ft-date" [required]="true">
@@ -123,7 +129,7 @@ interface Side {
         <div modal-footer class="contents">
           <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
           <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="amount() <= 0 || sameAccount()" (pressed)="save()">
-            Post transfer
+            {{ editing() ? 'Save changes' : 'Post transfer' }}
           </ui-button>
         </div>
       </ui-modal>
@@ -161,10 +167,19 @@ export class FundTransfersPage {
   protected readonly store = new ListStore<FundTransfer>((filter) => posApi.fundTransfers.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.transferNo,
+    edit: (row) => this.openEdit(row),
+    print: (row) => this.printVoucher(row),
+  });
   protected readonly to = signal(today());
   protected readonly editorOpen = signal(false);
+  /** The saved transfer being edited, or null for a new one. */
+  protected readonly editing = signal<FundTransfer | null>(null);
   protected readonly saving = signal(false);
   protected readonly transferDate = signal(today());
   private readonly fromMode = signal<PaymentMode>('Cash');
@@ -232,6 +247,7 @@ export class FundTransfersPage {
 
   protected openCreate(): void {
     const state = this.state();
+    this.editing.set(null);
     this.transferDate.set(today());
     this.fromMode.set('Cash');
     this.toMode.set('Bank');
@@ -243,10 +259,48 @@ export class FundTransfersPage {
     this.editorOpen.set(true);
   }
 
+  /** Opens a saved transfer in the editor; `PUT` rewrites both cash book rows. */
+  protected openEdit(row: FundTransfer): void {
+    this.editing.set(row);
+    this.transferDate.set(row.transferDate.slice(0, 10));
+    this.fromMode.set(row.fromMode);
+    this.toMode.set(row.toMode);
+    this.fromAccountId.set(row.fromAccountId == null ? null : Number(row.fromAccountId));
+    this.toAccountId.set(row.toAccountId == null ? null : Number(row.toAccountId));
+    this.amount.set(row.amount);
+    this.referenceNo.set(row.referenceNo ?? '');
+    this.remarks.set(row.remarks ?? '');
+    this.editorOpen.set(true);
+  }
+
+  /** The contra voucher: which account the money left and which it reached. */
+  protected printVoucher(row: FundTransfer): void {
+    const from = `${row.fromMode}${row.fromAccountName ? ` · ${row.fromAccountName}` : ''}`;
+    const to = `${row.toMode}${row.toAccountName ? ` · ${row.toAccountName}` : ''}`;
+    print.document({
+      title: 'Fund transfer voucher',
+      documentNo: row.transferNo,
+      filename: `fund-transfer-${row.transferNo}`,
+      meta: [
+        { label: 'Date', value: prettyDate(row.transferDate) },
+        { label: 'Reference', value: row.referenceNo || '—' },
+      ],
+      parties: [
+        { heading: 'Paid from', lines: [from, 'Money out'] },
+        { heading: 'Received into', lines: [to, 'Money in'] },
+      ],
+      totals: [{ label: 'Amount', value: currency(row.amount), strong: true }],
+      amountInWords: amountInWords(row.amount),
+      note: row.remarks || undefined,
+      signatures: ['Prepared by', 'Authorised signature'],
+    });
+  }
+
   protected async save(): Promise<void> {
     this.saving.set(true);
     try {
-      const saved = await posApi.fundTransfers.create({
+      const editing = this.editing();
+      const payload = {
         transferDate: this.transferDate(),
         fromMode: this.fromMode(),
         fromAccountId: this.fromAccountId(),
@@ -256,8 +310,10 @@ export class FundTransfersPage {
         referenceNo: this.referenceNo(),
         remarks: this.remarks(),
         postBy: currentUserName(),
-      });
-      toast.success('Transfer posted', `${saved.transferNo} · ${currency(saved.amount)}`);
+      };
+      const saved = editing ? await posApi.fundTransfers.update(editing.id, payload) : await posApi.fundTransfers.create(payload);
+      this.editing.set(null);
+      toast.success(editing ? 'Transfer updated' : 'Transfer posted', `${saved.transferNo} · ${currency(saved.amount)}`);
       this.editorOpen.set(false);
       this.reload();
     } catch {

@@ -1,4 +1,4 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { Component, computed, effect, input, signal, untracked } from '@angular/core';
 import { confirm } from '@/lib/confirm';
 import { addDays, amountInWords, currency, dateRange, downloadCsv, money, prettyDate, round2, sum, today } from '@/lib/format';
@@ -28,12 +28,14 @@ interface Voucher {
   id: Id;
   number: string;
   date: string;
+  partyId: Id | null;
   partyName: string;
+  paymentAccountId: Id | null;
   amount: number;
   paymentMode: PaymentMode;
   referenceNo: string;
   remarks: string;
-  details: { documentNo?: string; amount: number }[];
+  details: { documentId: Id | null; documentNo?: string; documentDate?: string; netAmount?: number; amount: number }[];
 }
 
 interface Party {
@@ -66,6 +68,7 @@ const KINDS = {
     tileBank: 'Into bank',
     defaultMode: 'Cash' as PaymentMode,
     overMessage: 'The allocated total is more than the amount received.',
+    editSubheading: 'Saving rewrites its cash book entry and its allocations. The customer cannot change: delete and record it again instead.',
   },
   payment: {
     icon: 'card' as IconName,
@@ -87,6 +90,7 @@ const KINDS = {
     tileBank: 'From bank',
     defaultMode: 'Bank' as PaymentMode,
     overMessage: 'The allocated total is more than the amount paid.',
+    editSubheading: 'Saving rewrites its cash book entry and its allocations. The supplier cannot change: delete and record it again instead.',
   },
 };
 
@@ -95,12 +99,20 @@ function fromReceipt(row: Receipt): Voucher {
     id: row.id,
     number: row.receiptNo,
     date: row.receiptDate,
+    partyId: row.customerId,
     partyName: row.customerName ?? '—',
+    paymentAccountId: row.paymentAccountId,
     amount: row.amount,
     paymentMode: row.paymentMode,
     referenceNo: row.referenceNo,
     remarks: row.remarks,
-    details: (row.details ?? []).map((line) => ({ documentNo: line.invoiceNo, amount: line.amount })),
+    details: (row.details ?? []).map((line) => ({
+      documentId: line.salesEntryId,
+      documentNo: line.invoiceNo,
+      documentDate: line.invoiceDate,
+      netAmount: line.invoiceNetTotal,
+      amount: line.amount,
+    })),
   };
 }
 
@@ -109,13 +121,54 @@ function fromPayment(row: PaymentVoucher): Voucher {
     id: row.id,
     number: row.paymentNo,
     date: row.paymentDate,
+    partyId: row.supplierId,
     partyName: row.supplierName ?? '—',
+    paymentAccountId: row.paymentAccountId,
     amount: row.amount,
     paymentMode: row.paymentMode,
     referenceNo: row.referenceNo,
     remarks: row.remarks,
-    details: (row.details ?? []).map((line) => ({ documentNo: line.invoiceNo, amount: line.amount })),
+    details: (row.details ?? []).map((line) => ({
+      documentId: line.purchaseEntryId,
+      documentNo: line.invoiceNo,
+      documentDate: line.invoiceDate,
+      netAmount: line.invoiceNetTotal,
+      amount: line.amount,
+    })),
   };
+}
+
+/**
+ * The allocation grid for editing a saved voucher. `Outstanding` counts this
+ * voucher's own allocations as already paid (and drops invoices it settled in
+ * full), while the API leaves them out of the check on `PUT`. So each of its
+ * lines is added back to what that invoice can take.
+ */
+export function editableAllocations(
+  open: readonly OutstandingInvoice[],
+  own: readonly { documentId: Id | null; documentNo?: string; documentDate?: string; netAmount?: number; amount: number }[],
+): (OutstandingInvoice & { applied: number })[] {
+  const rows = open.map((row) => ({ ...row, applied: 0 }));
+  for (const line of own) {
+    if (line.documentId == null || !(line.amount > 0)) continue;
+    const match = rows.find((row) => Number(row.documentId) === Number(line.documentId));
+    if (match) {
+      match.dueAmount = round2(match.dueAmount + line.amount);
+      match.paidAmount = round2(match.paidAmount - line.amount);
+      match.applied = round2(match.applied + line.amount);
+    } else {
+      rows.push({
+        documentId: line.documentId,
+        documentNo: line.documentNo ?? '',
+        documentDate: line.documentDate ?? '',
+        netAmount: line.netAmount ?? line.amount,
+        paidAmount: round2((line.netAmount ?? line.amount) - line.amount),
+        dueAmount: line.amount,
+        applied: line.amount,
+      });
+    }
+  }
+  return rows.sort((a, b) => a.documentDate.localeCompare(b.documentDate));
 }
 
 const TH = 'px-3 py-2 text-[11px] font-semibold tracking-wider text-faint uppercase';
@@ -159,11 +212,17 @@ const TH = 'px-3 py-2 text-[11px] font-semibold tracking-wider text-faint upperc
       <ng-template #actions let-row>
         <div class="flex justify-end gap-1">
           <ui-button variant="ghost" size="icon" icon="printer" [ariaLabel]="'Print ' + copy().singular + ' voucher'" (pressed)="printVoucher(row)" />
+          <ui-button can="edit" variant="ghost" size="icon" icon="edit" [ariaLabel]="'Edit ' + copy().singular + ' ' + row.number" (pressed)="openEdit(row)" />
           <ui-button can="delete" variant="ghost" size="icon" icon="trash" [ariaLabel]="'Delete ' + copy().singular" (pressed)="remove(row)" />
         </div>
       </ng-template>
 
-      <ui-modal [(open)]="editorOpen" size="lg" [heading]="copy().editorHeading" [subheading]="copy().editorSubheading">
+      <ui-modal
+        [(open)]="editorOpen"
+        size="lg"
+        [heading]="editing() ? 'Edit ' + editing()!.number : copy().editorHeading"
+        [subheading]="editing() ? copy().editSubheading : copy().editorSubheading"
+      >
         <div class="space-y-4">
           <div class="grid gap-4 sm:grid-cols-2">
             <ui-field [label]="(isReceipt() ? 'Receipt' : 'Payment') + ' date'" [for]="prefix() + '-date'" [required]="true">
@@ -177,6 +236,7 @@ const TH = 'px-3 py-2 text-[11px] font-semibold tracking-wider text-faint upperc
                 [keyOf]="partyId"
                 [subOf]="partySub"
                 [value]="party()"
+                [disabled]="!!editing()"
                 (valueChange)="onParty($event)"
                 (selected)="loadOutstanding($event)"
                 [placeholder]="copy().partyPlaceholder"
@@ -282,7 +342,7 @@ const TH = 'px-3 py-2 text-[11px] font-semibold tracking-wider text-faint upperc
         <div modal-footer class="contents">
           <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
           <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!party() || amount() <= 0 || overAllocated()" (pressed)="save()">
-            Post {{ copy().singular }}
+            {{ editing() ? 'Save changes' : 'Post ' + copy().singular }}
           </ui-button>
         </div>
       </ui-modal>
@@ -310,10 +370,19 @@ export class SettlementPage {
   );
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.number,
+    edit: (row) => this.openEdit(row),
+    print: (row) => this.printVoucher(row),
+  });
   protected readonly to = signal(today());
   protected readonly editorOpen = signal(false);
+  /** The saved voucher being edited, or null when recording a new one. */
+  protected readonly editing = signal<Voucher | null>(null);
   protected readonly saving = signal(false);
 
   protected readonly date = signal(today());
@@ -405,6 +474,7 @@ export class SettlementPage {
   protected openCreate(): void {
     const mode = this.copy().defaultMode;
     const state = this.state();
+    this.editing.set(null);
     this.date.set(today());
     this.party.set(null);
     this.amount.set(0);
@@ -414,6 +484,21 @@ export class SettlementPage {
     this.paymentMode.set(mode);
     this.paymentAccountId.set((mode === 'Cash' ? state.cashAccounts : state.bankAccounts)[0]?.id ?? null);
     this.editorOpen.set(true);
+  }
+
+  /** Opens a saved voucher in the editor, with its own allocations already applied. */
+  protected openEdit(row: Voucher): void {
+    this.editing.set(row);
+    this.date.set(row.date.slice(0, 10));
+    this.party.set(row.partyId);
+    this.amount.set(row.amount);
+    this.referenceNo.set(row.referenceNo ?? '');
+    this.remarks.set(row.remarks ?? '');
+    this.paymentMode.set(row.paymentMode);
+    this.paymentAccountId.set(row.paymentAccountId == null ? null : Number(row.paymentAccountId));
+    this.allocations.set(editableAllocations([], row.details));
+    this.editorOpen.set(true);
+    if (row.partyId != null) void this.loadOutstanding({ id: Number(row.partyId), name: row.partyName, sub: '' });
   }
 
   protected onParty(value: number | string | null): void {
@@ -427,10 +512,14 @@ export class SettlementPage {
   }
 
   protected async loadOutstanding(selected: Party): Promise<void> {
-    this.allocations.set([]);
+    const editing = this.editing();
+    const own = editing && Number(editing.partyId) === Number(selected.id) ? editing.details : [];
+    if (!editing) this.allocations.set([]);
     try {
       const open = this.isReceipt() ? await posApi.outstandingSales(selected.id) : await posApi.outstandingPurchases(selected.id);
-      this.allocations.set((open ?? []).map((row) => ({ ...row, applied: 0 })));
+      // The editor may have closed or moved to another voucher while this loaded.
+      if (this.editing() !== editing) return;
+      this.allocations.set(editableAllocations(open ?? [], own));
     } catch {
       /* surfaced by the transport */
     }
@@ -467,23 +556,27 @@ export class SettlementPage {
       postBy: currentUserName(),
     };
     try {
+      const editing = this.editing();
       if (this.isReceipt()) {
-        const saved = await posApi.receipts.create({
+        const payload = {
           ...shared,
           receiptDate: this.date(),
           customerId: Number(this.party()),
           details: applied.map((row) => ({ salesEntryId: row.documentId, amount: row.applied })),
-        });
-        toast.success('Receipt posted', `${saved.receiptNo} · ${currency(saved.amount)}`);
+        };
+        const saved = editing ? await posApi.receipts.update(editing.id, payload) : await posApi.receipts.create(payload);
+        toast.success(editing ? 'Receipt updated' : 'Receipt posted', `${saved.receiptNo} · ${currency(saved.amount)}`);
       } else {
-        const saved = await posApi.payments.create({
+        const payload = {
           ...shared,
           paymentDate: this.date(),
           supplierId: Number(this.party()),
           details: applied.map((row) => ({ purchaseEntryId: row.documentId, amount: row.applied })),
-        });
-        toast.success('Payment posted', `${saved.paymentNo} · ${currency(saved.amount)}`);
+        };
+        const saved = editing ? await posApi.payments.update(editing.id, payload) : await posApi.payments.create(payload);
+        toast.success(editing ? 'Payment updated' : 'Payment posted', `${saved.paymentNo} · ${currency(saved.amount)}`);
       }
+      this.editing.set(null);
       this.editorOpen.set(false);
       this.reload();
     } catch {

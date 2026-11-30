@@ -1,4 +1,4 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { confirm } from '@/lib/confirm';
 import { addDays, clamp, dateRange, downloadCsv, prettyDate, sum, today } from '@/lib/format';
@@ -114,6 +114,7 @@ function printChallan(row: StockTransfer): void {
       <ng-template #actions let-row>
         <div class="flex justify-end gap-1">
           <ui-button variant="ghost" size="icon" icon="printer" ariaLabel="Print transfer challan" (pressed)="printChallan(row)" />
+          <ui-button can="edit" variant="ghost" size="icon" icon="edit" [ariaLabel]="'Edit transfer ' + row.transferNo" (pressed)="openEdit(row)" />
           <ui-button can="delete" variant="ghost" size="icon" icon="trash" ariaLabel="Delete transfer" (pressed)="remove(row)" />
         </div>
       </ng-template>
@@ -121,8 +122,12 @@ function printChallan(row: StockTransfer): void {
       <ui-modal
         [(open)]="editorOpen"
         size="lg"
-        heading="New stock transfer"
-        subheading="Units leave the source branch and arrive at the destination immediately."
+        [heading]="editing() ? 'Edit ' + editing()!.transferNo : 'New stock transfer'"
+        [subheading]="
+          editing()
+            ? 'Saving replaces the whole grid and re-posts its stock movements. The number stays the same.'
+            : 'Units leave the source branch and arrive at the destination immediately.'
+        "
       >
         <div class="space-y-4">
           <div class="grid gap-4 sm:grid-cols-3">
@@ -231,7 +236,7 @@ function printChallan(row: StockTransfer): void {
         <div modal-footer class="contents">
           <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
           <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!lines().length || !!branchError()" (pressed)="save()">
-            Post transfer
+            {{ editing() ? 'Save changes' : 'Post transfer' }}
           </ui-button>
         </div>
       </ui-modal>
@@ -252,10 +257,19 @@ export class StockTransfersPage {
   protected readonly store = new ListStore<StockTransfer>((filter) => posApi.stockTransfers.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.transferNo,
+    edit: (row) => this.openEdit(row),
+    print: (row) => this.printChallan(row),
+  });
   protected readonly to = signal(today());
   protected readonly editorOpen = signal(false);
+  /** The saved transfer being edited, or null for a new one. */
+  protected readonly editing = signal<StockTransfer | null>(null);
   protected readonly saving = signal(false);
   protected readonly transferDate = signal(today());
   protected readonly fromBranchId = signal<Key>(null);
@@ -305,11 +319,31 @@ export class StockTransfersPage {
 
   protected openCreate(): void {
     const branches = this.state().branches;
+    this.editing.set(null);
     this.transferDate.set(today());
     this.fromBranchId.set(branches[0]?.id ?? null);
     this.toBranchId.set(branches[1]?.id ?? null);
     this.remarks.set('');
     this.lines.set([]);
+    this.editorOpen.set(true);
+  }
+
+  /** Opens a saved transfer with its full grid; `PUT` replaces every line. */
+  protected openEdit(row: StockTransfer): void {
+    this.editing.set(row);
+    this.transferDate.set(row.transferDate.slice(0, 10));
+    this.fromBranchId.set(row.fromBranchId);
+    this.toBranchId.set(row.toBranchId);
+    this.remarks.set(row.remarks ?? '');
+    this.lines.set(
+      row.details.map((line) => ({
+        key: `tl-${lineSeed++}`,
+        itemId: line.itemId,
+        itemName: line.itemName ?? '',
+        quantity: line.quantity,
+        remarks: line.remarks ?? '',
+      })),
+    );
     this.editorOpen.set(true);
   }
 
@@ -327,16 +361,21 @@ export class StockTransfersPage {
     if (!details.length || this.branchError()) return;
     this.saving.set(true);
     try {
-      const saved = await posApi.stockTransfers.create({
+      const payload = {
         transferDate: this.transferDate(),
         fromBranchId: Number(this.fromBranchId()),
         toBranchId: Number(this.toBranchId()),
         details: details.map((line) => ({ itemId: line.itemId, quantity: line.quantity, remarks: line.remarks })),
         remarks: this.remarks(),
         postBy: currentUserName(),
-      });
+      };
+      const editing = this.editing();
+      const saved = editing
+        ? await posApi.stockTransfers.update(editing.id, payload)
+        : await posApi.stockTransfers.create(payload);
+      this.editing.set(null);
       toast.success(
-        'Transfer posted',
+        editing ? 'Transfer updated' : 'Transfer posted',
         `${saved.transferNo} moved ${saved.totalQuantity ?? sum(details, (line) => line.quantity)} units.`,
       );
       this.editorOpen.set(false);

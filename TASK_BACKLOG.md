@@ -1,0 +1,47 @@
+# Task backlog
+
+Status: `[x]` done and verified · `[ ]` to do · `[~]` partly done · `[B]` blocked (reason given).
+Work top to bottom; a blocked task never stops the ones after it.
+
+## P0: security (branch `p0-security`, commit 682b1e5)
+- [x] Grants from `userMenu` only (no `IsSuperAdmin` shortcut)
+- [x] `/pos` needs Sales Entry `create`; courier moves need `edit`; one route rule `mayOpenPath`
+- [x] CSP + Permissions-Policy in `web.config`; no inline script
+- [x] `permissions.spec.ts`
+
+## P1: missing documented workflows (branch `p1-completion`)
+- [x] Edit (`PUT`) for Receipt, Payment, Sales Return, Purchase Return, Stock Transfer, Fund Transfer
+- [x] Fund transfer print voucher (the only document without one)
+- [x] Ctrl+K: preview a document by number (all 11 prefixes) with Edit / Print / Show in list,
+      permission-aware Edit, old-document date widening, not-found vs API-error messages, lookup cache
+- [x] Lists act on `?q=&from=&open=view|edit|print` (`openFromRoute`)
+- [x] Tests: `document-lookup.spec.ts`, `settlement.spec.ts`
+
+## P2: business workflow completion
+- [B] P2.1 Image links `{api}/uploads/{file}` + `/uploads` proxy rule (dev proxy and `web.config`). Blocked: the dev API serves no uploads (B9), so it can't be verified.
+- [ ] P2.2 Customer price list: use `CustomerItemPrice/SaveAll` for a new customer's list (one call instead of one per item)
+- [ ] P2.3 API/database health indicator from `GET /p/T` (Settings → Connection, plus a top-bar badge when it fails)
+- [ ] P2.4 Sales invoice list: tell users without admin rights that the list shows only their own invoices (B3)
+- [ ] P2.5 UI walk-through of create/edit/delete on masters, items, customers, suppliers, cash accounts, openings, price list, deposits, loans, employees (dev API, Demo-labelled data); fix what fails
+- [ ] P2.6 Sales and purchase invoice forms: re-verify edit + delete + print through the UI
+
+## P3: POS and UX polish
+- [ ] P3.1 POS keyboard flow: scan/search → qty → customer → pay → complete → print, without the mouse; document the shortcuts
+- [ ] P3.2 Keep list filters (search, dates, status) in the URL for every document list
+- [ ] P3.3 Responsive pass at 375 / 768 / 1280 px on POS, lists, forms, palette; fix overflow
+- [ ] P3.4 Accessibility pass (labels, focus order, contrast) by inspection; a full AXE run needs an added dev dependency (needs approval)
+
+## P4: security, quality and performance
+- [ ] P4.1 `npm audit` (read-only) and record findings
+- [ ] P4.2 Unit tests for the `api.ts` transport: 401 → refresh, 403 message, client permission pre-check, background-refresh silence, shared reads
+- [ ] P4.3 Unit tests for POS/sales-form totals (discount Tk/%, due, received) against the documented rules
+- [B] P4.4 Read-only and cashier test users on the dev API. Blocked: needs the user's OK to create accounts.
+- [ ] P4.5 Bundle and request review (no duplicate calls on main screens)
+
+## Final: documentation and release readiness
+- [ ] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
+- [ ] D2 Admin and cashier workflow guides
+- [ ] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
+- [ ] D4 Screenshots of main screens with Demo data
+- [B] D5 Push branches to GitHub. Blocked: needs the user's explicit OK.
+- [B] D6 Production deployment. Blocked: needs the user's explicit OK, and B1/B2 fixed in the API first.

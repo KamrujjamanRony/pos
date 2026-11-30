@@ -1,4 +1,4 @@
-import { searchFromRoute } from '../../shared/route-search';
+import { openFromRoute } from '../../shared/route-search';
 import { Component, computed, effect, signal, untracked } from '@angular/core';
 import { confirm } from '@/lib/confirm';
 import { addDays, amountInWords, clamp, currency, dateRange, downloadCsv, money, prettyDate, round2, sum, today } from '@/lib/format';
@@ -118,6 +118,7 @@ function printNote(row: PurchaseReturn): void {
       <ng-template #actions let-row>
         <div class="flex justify-end gap-1">
           <ui-button variant="ghost" size="icon" icon="printer" ariaLabel="Print debit note" (pressed)="printNote(row)" />
+          <ui-button can="edit" variant="ghost" size="icon" icon="edit" [ariaLabel]="'Edit return ' + row.returnNo" (pressed)="openEdit(row)" />
           <ui-button can="delete" variant="ghost" size="icon" icon="trash" ariaLabel="Delete return" (pressed)="remove(row)" />
         </div>
       </ng-template>
@@ -125,8 +126,12 @@ function printNote(row: PurchaseReturn): void {
       <ui-modal
         [(open)]="editorOpen"
         size="lg"
-        heading="Record a purchase return"
-        subheading="Pick the goods receipt, then set what is going back."
+        [heading]="editing() ? 'Edit ' + editing()!.returnNo : 'Record a purchase return'"
+        [subheading]="
+          editing()
+            ? 'Saving replaces every line and re-posts the stock and cash. The purchase cannot change.'
+            : 'Pick the goods receipt, then set what is going back.'
+        "
       >
         <div class="space-y-4">
           <div class="grid gap-4 sm:grid-cols-2">
@@ -141,6 +146,7 @@ function printNote(row: PurchaseReturn): void {
                 [keyOf]="idOf"
                 [subOf]="entrySub"
                 [(value)]="purchaseEntryId"
+                [disabled]="!!editing()"
                 (selected)="loadEntry($event)"
                 placeholder="Search by entry number or supplier"
               />
@@ -222,7 +228,7 @@ function printNote(row: PurchaseReturn): void {
         </div>
         <div modal-footer class="contents">
           <ui-button variant="ghost" (pressed)="editorOpen.set(false)">Cancel</ui-button>
-          <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!total()" (pressed)="save()">Post return</ui-button>
+          <ui-button variant="primary" icon="save" [loading]="saving()" [disabled]="!total()" (pressed)="save()">{{ editing() ? 'Save changes' : 'Post return' }}</ui-button>
         </div>
       </ui-modal>
     </div>
@@ -242,10 +248,19 @@ export class PurchaseReturnsPage {
   protected readonly store = new ListStore<PurchaseReturn>((filter) => posApi.purchaseReturns.search(filter));
   protected readonly search = signal('');
   protected readonly from = signal(addDays(today(), -60));
-  /** `?q=` and `?from=` open this list on one document, e.g. from the command palette. */
-  private readonly linked = searchFromRoute(this.search, this.from);
+  /** `?q=`, `?from=` and `?open=` open this list on one document, e.g. from the command palette. */
+  private readonly linked = openFromRoute({
+    search: this.search,
+    from: this.from,
+    rows: this.store.rows,
+    numberOf: (row) => row.returnNo,
+    edit: (row) => void this.openEdit(row),
+    print: (row) => this.printNote(row),
+  });
   protected readonly to = signal(today());
   protected readonly editorOpen = signal(false);
+  /** The saved return being edited, or null for a new one. */
+  protected readonly editing = signal<PurchaseReturn | null>(null);
   protected readonly saving = signal(false);
 
   protected readonly returnDate = signal(today());
@@ -291,6 +306,7 @@ export class PurchaseReturnsPage {
   }
 
   protected async openCreate(): Promise<void> {
+    this.editing.set(null);
     this.returnDate.set(today());
     this.purchaseEntryId.set(null);
     this.source.set(null);
@@ -305,6 +321,43 @@ export class PurchaseReturnsPage {
     } catch {
       /* surfaced by the transport */
     }
+  }
+
+  /**
+   * Opens a saved return: its purchase is fetched again (`GET /PurchaseEntry/{id}`)
+   * so every line is offered, with this return's quantities filled in.
+   * `PUT` replaces the whole grid.
+   */
+  protected async openEdit(row: PurchaseReturn): Promise<void> {
+    if (row.purchaseEntryId == null) {
+      toast.warn('Not linked to a purchase', `${row.returnNo} was recorded without a purchase. Delete it and record it again to change it.`);
+      return;
+    }
+    let entry: PurchaseEntry;
+    try {
+      entry = await posApi.purchases.byId(row.purchaseEntryId);
+    } catch {
+      return; /* surfaced by the transport */
+    }
+    this.editing.set(row);
+    this.returnDate.set(row.returnDate.slice(0, 10));
+    this.entries.set([entry]);
+    this.purchaseEntryId.set(entry.id);
+    this.loadEntry(entry);
+    const pending = [...(row.details ?? [])];
+    this.lines.update((lines) =>
+      lines.map((line) => {
+        const at = pending.findIndex((done) => Number(done.itemId) === Number(line.itemId));
+        if (at < 0) return line;
+        const [done] = pending.splice(at, 1);
+        return { ...line, quantity: clamp(done.quantity, 0, line.maxQuantity) };
+      }),
+    );
+    this.cashReceive.set(row.cashReceive ?? 0);
+    this.remarks.set(row.remarks ?? '');
+    this.paymentMode.set(row.paymentMode ?? 'Cash');
+    this.paymentAccountId.set(row.paymentAccountId == null ? null : Number(row.paymentAccountId));
+    this.editorOpen.set(true);
   }
 
   protected onMode(mode: PaymentMode): void {
@@ -342,7 +395,8 @@ export class PurchaseReturnsPage {
     }
     this.saving.set(true);
     try {
-      const saved = await posApi.purchaseReturns.create({
+      const editing = this.editing();
+      const payload = {
         returnDate: this.returnDate(),
         branchId: source.branchId,
         supplierId: source.supplierId,
@@ -353,14 +407,17 @@ export class PurchaseReturnsPage {
           salesPrice: 0,
           quantity: line.quantity,
         })),
-        discount: 0,
+        // A discount set elsewhere is kept on edit; this screen does not set one.
+        discount: editing?.discount ?? 0,
         cashReceive: this.cashReceive(),
         paymentMode: this.paymentMode(),
         paymentAccountId: this.paymentAccountId(),
         remarks: this.remarks(),
         postBy: currentUserName(),
-      });
-      toast.success('Return posted', `${saved.returnNo} · ${currency(saved.netAmount)}`);
+      };
+      const saved = editing ? await posApi.purchaseReturns.update(editing.id, payload) : await posApi.purchaseReturns.create(payload);
+      this.editing.set(null);
+      toast.success(editing ? 'Return updated' : 'Return posted', `${saved.returnNo} · ${currency(saved.netAmount)}`);
       this.editorOpen.set(false);
       this.reload();
     } catch {
