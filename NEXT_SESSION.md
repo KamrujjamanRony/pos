@@ -1,6 +1,6 @@
 # Next session checkpoint
 
-- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `e8c4f23` (P3.2), or newer per `git log -1`.
+- **Branch:** `p1-completion` (from `p0-security` 682b1e5). Latest verified commit: `e7c436d` (P3.3), or newer per `git log -1`.
 - **Last completed:** P3.3 responsive pass (modal width bug fixed), after P3.2 and P3.1.
 - **Current incomplete task:** **P4.3**: extract a pure `invoiceTotals(lines, discount, discountType, received)`
   into `core/lib/` (used by `pos-terminal.ts` and `sales-form.ts`, which compute it inline today), and test it against
