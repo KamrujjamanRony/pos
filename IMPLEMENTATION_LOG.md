@@ -2,6 +2,12 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P2 (branch `p1-completion`)
+- P2.2 `customer-prices.ts`: atomic save. SaveAll when there are new rates, PATCH when only edits. E2E: SaveAll 200, PATCH 200, API rates correct.
+- P2.3 `settings.ts` + `posApi.health()`: GET /p/T status with Recheck. E2E: "API and database OK".
+- P2.4 `sales-list.ts`, `courier-board.ts`: own-records note for users without the IsSuperAdmin claim (display-only `hasSuperAdminClaim`).
+- P2.5/P2.6 UI walk-through on the dev API: see TASK_BACKLOG. Stock/customer/supplier/cash balances identical after every re-save.
+
 ## 2026-12-01 · P1 (branch `p1-completion`)
 - **Edit screens** for Receipt/Payment (`features/parties/settlement.ts`), Sales Return
   (`features/sales/sales-returns.ts`), Purchase Return (`features/purchase/purchase-returns.ts`), Stock
