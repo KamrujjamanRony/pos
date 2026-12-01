@@ -1,6 +1,6 @@
 # Accessibility audit
 
-Target: WCAG 2.2 AA and zero axe-core violations (project rule). Last run: 2026-12-01, session 5.
+Target: WCAG 2.2 AA and zero axe-core violations (project rule). Last run: 2026-12-01, session 6.
 
 ## How it was tested
 
@@ -65,11 +65,46 @@ measured gradient text by canvas sampling: all ≥ 4.5:1.
   close; the POS cart sheet returns focus to its trigger.
 - `prefers-reduced-motion` is honoured (`theme.ts`, `directives/motion.ts`, charts).
 
+## Session 6 (2026-12-01): remaining checks
+
+Scanner note: the browser pane was hidden, so CSS transitions froze mid-way in background tabs and gave a false
+1.6:1 contrast hit. Every scan now calls `document.getAnimations().forEach(a => a.finish())` before `axe.run`.
+
+| Check | Method | Result |
+|---|---|---|
+| Sign-in page | `/login` on `127.0.0.1:4400` (own storage origin, so the admin on `localhost` stayed signed in); axe light + dark, clean form and after an empty submit | **0 violations.** Two issues found by inspection and fixed (below) |
+| All 46 routes, final build | axe light + dark via the app's own links; `h1` and failed-request check | **0 violations**, all `h1` present, no request ≥ 400 |
+| Edit pages | `/sales/invoices/edit?id=5` (BLI26120001), `/purchase/entries/edit?id=1`; opened, not saved | **0 violations** light + dark |
+| 200 % zoom | 46 routes at 640×450 CSS px (= 1280×900 at 200 %) + sign-in | No horizontal page scroll; no control off-screen; navigation via "Open navigation" |
+| 400 % reflow (WCAG 1.4.10) | 46 routes at 320×256 + sign-in | Same: pass |
+| Screen-reader exposure | Accessibility tree, ARIA states and live-region output recorded with a MutationObserver (no NVDA/JAWS installed; Narrator output can't be heard in this environment) | Pass after the fixes below. Details underneath |
+
+**Fixed in session 6**
+
+| Issue | WCAG | Fix |
+|---|---|---|
+| Field errors and hints were not linked to their control: a screen reader said "invalid" with no reason (every `ui-field`, 27 screens) | 1.3.1, 3.3.1 | `UiField` gives the message id `{for}-message` and adds it to the control's `aria-describedby` (keeps other ids). `primitives.spec.ts` |
+| Sign-in: empty submit left focus on the button | 3.3.1 (usability) | Focus moves to the first field to fix; its linked error is read |
+| In-app navigation was silent: focus stays on the sidebar link and title changes are not read | 4.1.3 (best practice for SPAs) | Polite live region in the shell announces the page name after each navigation (not on first load) |
+| POS: adding an item by scan or tap gave no spoken feedback | 4.1.3 | Polite region: "ALT Reagent Kit added, 1 in cart. Payable ৳ 3,200.00." `pos-terminal.a11y.spec.ts` |
+| Top loading bar was a `progressbar` outside every landmark (axe `region`, caught mid-request on Opening stock) | best practice | `aria-hidden`: purely visual; background refreshes every minute would be noise |
+| Invoice/purchase editors: Rate box 40 px wide, "3200" shown as "320" | 1.4.4 / 1.4.10 (content cut off) | Numeric table inputs min 6.5 rem; table wrapper scrolls if needed |
+
+**Screen-reader exposure verified (browser, admin):**
+- Spoken on navigation: "POS terminal", "Sales invoices"; on adding an item: the cart line above.
+- Invoice view dialog: native modal `<dialog>` named by the invoice number, focus inside, Escape returns focus
+  to the View button.
+- Ctrl+K: `role=dialog` "Command palette", `aria-modal`; input `role=combobox` with `aria-controls`,
+  `aria-expanded`, `aria-activedescendant` tracking the selected `option` in a `listbox`.
+- Sign-in: `aria-invalid` + `aria-describedby` → "Enter your username." / "Enter your password.".
+- Toasts: always-present polite/assertive regions (session 5).
+
 ## Not covered / open
 
-- Edit pages (`/sales/invoices/edit`, `/purchase/entries/edit`) were not scanned (they need a document id);
-  they reuse the new-invoice and new-purchase forms, which are clean.
-- Dialogs (editors, confirm) were scanned only where open by default; session 3 inspected them by hand.
-- No screen-reader run (NVDA/JAWS) and no 200 %/400 % zoom sweep this session; responsive checks at 375
-  and 768 px are from session 3 (P3.3).
-- The sign-in page was not re-scanned (signing out would end the test session); session 3 found it clean.
+- A real NVDA/JAWS listening pass by a person (the session-6 review checks what is exposed, not how a
+  specific reader voices it). Suggested script: sign in with an error, POS scan + complete sale, open an invoice,
+  Ctrl+K a document number.
+- Browser zoom was emulated by viewport size (equivalent CSS pixels); text-only zoom and Windows text scaling
+  were not tried.
+- Editor dialogs (customers, items, receipts…) were scanned only where open by default; session 3 inspected
+  them by hand, and the `ui-field` fix applies to all of them.

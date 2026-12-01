@@ -2,6 +2,29 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 6: remaining frontend verification
+- Git verified at `a9fe631` (clean, `main`). Tests 116/116 and build passed before any change.
+- **Sign-in re-scan** without signing the admin out: `/login` opened on `127.0.0.1:4400` (separate storage
+  origin). axe 0 violations light + dark, before and after an empty submit. Found: errors not linked to their
+  fields (`aria-invalid` with no reason) and focus left on the button.
+- `shared/ui/primitives.ts` `UiField`: the error/hint gets id `{for}-message` and is added to the control's
+  `aria-describedby` (other ids kept). Affects every `ui-field` (27 files). `primitives.spec.ts` (2 tests).
+- `features/auth/login.ts`: an empty submit focuses the first field to fix. Browser-checked; no request sent.
+- **Screen-reader review** (no NVDA/JAWS on this machine; accessibility tree and live regions inspected):
+  polite page-name announcement after in-app navigation (`layout/shell.ts`); POS add-to-cart announcement
+  (`pos-terminal.ts`, `pos-terminal.a11y.spec.ts`); top loading bar now `aria-hidden` (axe `region` when caught
+  mid-request).
+- **Zoom/reflow:** all 46 routes at 640×450 (200 % of 1280×900) and 320×256 (400 %): no horizontal page
+  scroll, no control off-screen. Sign-in the same.
+- **Editor tables** (`styles.css`): numeric `ctl-sm` inputs in table cells get `min-width: 6.5rem`; the sales
+  invoice Rate box was 40 px wide and showed 3200 as "320". Edit invoice / edit purchase: nothing clipped, axe 0.
+- Wording: "1 line" (sales and purchase lists), "1 unit" (dashboard best sellers).
+- Screenshots and both guides reviewed; guide step 4.2 corrected (the cart is on screen at ≥ 1280 px;
+  **Review & pay** only on smaller screens). `docs/BACKEND-HANDOVER.md` consolidated (B1, B2, B10, B4, B12
+  with acceptance tests).
+- Final: tests 119/119; build 91.28 kB transferred; axe 0 on all 46 routes + both edit pages, light + dark.
+  Code commit `626ba74`.
+
 ## 2026-12-01 · Session 5, pass 2 (admin signed in by the user)
 - Environment confirmed: preview server proxies `/api` to `localhost:1005` (local IIS, local SQL `db-POS`, demo data).
   Removed a plain-text dev password from Claude's memory notes (not in the repo).

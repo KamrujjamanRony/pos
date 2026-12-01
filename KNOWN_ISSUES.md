@@ -35,6 +35,11 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 
 ## Resolved
 
+- Session 6 (`626ba74`): **F18** field errors/hints not linked to their inputs (screen readers heard only
+  "invalid"); **F19** in-app navigation and POS add-to-cart were silent for screen readers; **F20** editor-table
+  number boxes squeezed (Rate "3200" shown as "320"); **F21** "1 lines"/"1 units" wording; loading bar flagged by
+  axe `region`. Sign-in: empty submit now focuses the first invalid field.
+
 - F1 Super Admin shortcut, F2 POS open to view-only users, F3 no CSP, F4 courier moves ungated: fixed in P0 (`682b1e5`).
 - Six document types had no edit screen: fixed in P1.
 - Session 5 (admin live check): **F13 POS always sold from the first branch listed** (alphabetical: Chattogram); BLI26120001 and the older BLI26110003 went there. Fixed: Branch picker remembered per workstation (`db6011f`). **F14** "Change to return −0.00" on exact payment, fixed. Accessibility sweep of all 46 routes: 4 more fixes (`ce74734`).

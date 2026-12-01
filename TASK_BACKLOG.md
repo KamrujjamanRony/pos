@@ -56,7 +56,23 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P5.5 (P3) New invoice / new purchase: leaving with unposted lines asks "Discard this draft?" (`confirmLeave`, test); "1 items" wording. `ca13e16`.
 - [B] P5.6 Walk-in sales: docs require `customerId`; UI sends `null` (B12). Needs the API owner's answer.
 - [x] P5.7 Test sale BLI26120001 and the QA TEST customer: **kept in the dev DB on the user's decision (2026-12-01)**. Do not delete unless asked.
-- [ ] P5.1 (P3) Screen-reader (NVDA) pass and 200 % zoom sweep: not done; manual tools.
+- [~] P5.1 (P3) Screen-reader and 200 % zoom: **zoom done** (session 6: 46 routes at 200 % and 400 %, pass).
+      Screen-reader **exposure** done (accessibility tree, live regions; 3 fixes). Left: a person listening with
+      NVDA/JAWS (not installed here; manual).
+
+## P6: session 6 (2026-12-01): remaining frontend verification
+- [x] P6.1 Sign-in axe re-scan on a separate origin (admin stayed signed in): 0 violations. Fixed: `ui-field`
+      errors/hints linked via `aria-describedby` (all forms); empty sign-in submit focuses the first invalid field.
+- [x] P6.2 Screen-reader exposure: page-name announcement on in-app navigation; POS add-to-cart announcement;
+      loading bar `aria-hidden`. Dialog, Ctrl+K and toast semantics verified.
+- [x] P6.3 Zoom/reflow: 46 routes + sign-in at 640×450 and 320×256: no horizontal scroll, nothing off-screen.
+- [x] P6.4 46 routes re-checked on the final build (axe 0 light + dark, `h1`, no failed request); edit invoice and
+      edit purchase scanned for the first time (0). Fixed: editor Rate box cut "3200" to "320"; "1 line"/"1 unit".
+- [x] P6.5 13 screenshots reviewed (no secrets; notes in `docs/screenshots/README.md`); EN/BN guides checked
+      against the code; step 4.2 corrected in both.
+- [x] P6.6 Backlog reviewed: nothing safe and unblocked left (see "What is left" in `NEXT_SESSION.md`).
+- [x] P6.7 `docs/BACKEND-HANDOVER.md` consolidated for B1, B2, B10, B4, B12 (impact, wanted fix, acceptance test).
+- [x] P6.8 Tests 119/119, build OK, local commits; kept test data confirmed present.
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)

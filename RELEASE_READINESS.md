@@ -1,29 +1,34 @@
 # Release readiness
 
-Date: 2026-12-01 (session 5). Branch `main`; see `NEXT_SESSION.md` for the latest commit.
+Date: 2026-12-01 (updated at the end of session 6). Branch `main`; see `NEXT_SESSION.md` for the latest commit.
 
 ## Verdict
 
 **Frontend: ready for a test deployment. Production with real data: not ready.** The blockers are in the
-API (B1, B2, B10), plus the user approvals listed below.
+API (B1, B2, B10), plus the user approvals listed below. Session 6 finished every frontend check that
+needs no approval or manual tool; the only frontend item left is a real NVDA/JAWS listening pass.
 
 ## Gates
 
 | Gate | State | Evidence |
 |---|---|---|
-| Automated tests | ✅ 116/116 | `npx ng test --watch=false`, session 5 |
-| Production build | ✅ 91.24 kB transferred initial | `npx ng build`, no warnings |
+| Automated tests | ✅ 119/119 | `npx ng test --watch=false`, session 6 |
+| Production build | ✅ 91.28 kB transferred initial | `npx ng build`, no warnings, session 6 |
 | Financial maths matches the API rules | ✅ unit + component tests | `invoice-totals.spec.ts` (14), `invoice-totals.wiring.spec.ts` (payload) |
 | Live POS sale in a browser | ✅ admin, dev API | BLI26120001: payload, change, prints, reprint (`FINAL_QA_REPORT.md`). Found and fixed the branch bug. |
 | Permissions / route guard | ✅ | `permissions.spec.ts`; browser: devtest01 bounced from `/catalogue/items`, `/admin/settings` |
 | Session renewal | ✅ | `token-refresh.spec.ts` (9) |
 | Security headers / CSP | ✅ | `public/web.config`; whole session-5 run under CSP, no violations |
-| Accessibility (axe) | ✅ all 46 routes, light + dark | `ACCESSIBILITY_AUDIT.md` |
+| Accessibility (axe) | ✅ 46 routes + 2 edit pages + sign-in, light + dark | `ACCESSIBILITY_AUDIT.md` (session 6) |
+| Zoom 200 % / reflow 400 % | ✅ 46 routes + sign-in | same |
+| Screen-reader exposure | ✅ names, roles, states, live regions; page and cart announcements added | same; a real NVDA/JAWS listening pass is still recommended (manual) |
+| Screenshots and guides | ✅ reviewed; guide step 4.2 corrected | `docs/screenshots/README.md` |
 | Backend B1 anonymous reads | ❌ **blocker** | `docs/BACKEND-HANDOVER.md` |
 | Backend B2 JWT aud/iss | ❌ **blocker** | same |
 | Backend B10 non-admin sees no catalogue | ❌ **blocker for cashier accounts** | same |
 | Angular patch update (F8) | ⚠️ needs approval | below |
 | Screenshots in the guides (D4) | ✅ 13 in `docs/screenshots/`, linked from both guides | `NEXT_SESSION.md` |
+| Backend B4 settled "due" | ⚠️ worked around in lists; Daily sales report shows the server figure | `docs/BACKEND-HANDOVER.md` |
 | Walk-in sales (B12) | ⚠️ confirm with the API owner | `docs/BACKEND-HANDOVER.md` |
 | HTTPS + HSTS at go-live | to do | `docs/DEPLOYMENT.md` step 3.2 |
 
@@ -49,12 +54,13 @@ API (B1, B2, B10), plus the user approvals listed below.
 | Test data | Sale BLI26120001 and customer "QA TEST CUSTOMER (session 5)" are **kept** in the dev DB (user's decision). They are dev-only and never reach production. | none |
 | Create test users (P4.4) | Read-only and cashier accounts to verify permissions with real data | "Create users `qa-readonly` and `qa-cashier` on the dev API" with the menu grants listed in `NEXT_SESSION.md` |
 | Angular patch update (F8) | Security advisories | "Run the F8 update" |
-| Push session-5 commits | You said not to push; listed for completeness | none unless you ask |
+| Push session-5/6 commits | You said not to push; listed for completeness | none unless you ask |
 | Deploy (D6) | Go-live | Only after B1/B2/B10 are fixed and you say so |
 
 ## Before deploying (exact steps)
 
-1. API owner fixes B1, B2 and B10 (`docs/BACKEND-HANDOVER.md`), and confirms `postBy` is stamped from the token.
+1. API owner fixes B1, B2 and B10 and answers B12 (`docs/BACKEND-HANDOVER.md`: each item has an acceptance
+   test), and confirms `postBy` is stamped from the token. B4 can follow.
 2. Approve and run the F8 update; rerun tests, build and the smoke list above.
 3. Repeat the live POS check on the deployed test site with the new Branch picker (done on the dev API in
    session 5); confirm walk-in behaviour (B12).

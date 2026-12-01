@@ -18,3 +18,18 @@ customer data appear.
 | settings-light.jpg | Workspace settings | light |
 
 The sign-in page was not captured: it would have meant signing the admin out.
+
+## Review (session 6, 2026-12-01)
+
+All 13 checked for accuracy and sensitive information.
+
+- **Sensitive data:** no passwords, tokens, keys or real customer data. Visible on purpose: the admin user
+  name "Aman" (top bar, Settings, Users "Created by"), demo names (Shanti Diagnostic Centre, Rafiqul Islam),
+  the test customer, and on `settings-light.jpg` the production API address (also in `docs/DEPLOYMENT.md`).
+  If the guides go outside the company, consider re-taking them with a neutral admin name and blurring the
+  API address.
+- **Accuracy:** figures match the dev data (BLI26120001 ৳5,760; Outstanding ৳460,000; Daily sales due
+  ৳560,000 = B4). Three show details fixed after they were taken; the meaning is unchanged:
+  - `sales-invoices-*.jpg`: "1 lines" (now "1 line").
+  - `invoice-form-overpayment-dark.jpg`: "1 items on this invoice" (now "1 item") and the Rate box cuts
+    3,200 to "320" (now wide enough).

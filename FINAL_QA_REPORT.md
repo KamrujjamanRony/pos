@@ -1,9 +1,11 @@
 # Final QA report
 
-Date: 2026-12-01 (session 5, two passes). Environment: Windows 11, Angular 22.1.4, production build served by
+Date: 2026-12-01 (session 5, two passes; session 6 verification pass). Environment: Windows 11, Angular 22.1.4, production build served by
 `scripts/serve-prod.mjs 4400` (IIS headers and CSP), `/api` proxied to the **dev API**
 `http://localhost:1005/p` (local IIS, SQL Server `db-POS` on this machine, demo data only). Pass 1: restricted
-test user devtest01. Pass 2: the user signed in as admin in the browser pane. Nothing was pushed or deployed.
+test user devtest01. Pass 2: the user signed in as admin in the browser pane. Session 6: the same admin session
+(sign-in page checked on a separate origin so it stayed signed in). Nothing was pushed or deployed; no data was
+created, changed or deleted in session 6.
 
 Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev API) · **API** (HTTP probe) ·
 **Blocked** (reason).
@@ -12,10 +14,10 @@ Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev A
 
 | Check | Result |
 |---|---|
-| `npx ng test --watch=false` | **116/116 pass**, 16 files (101 at session start) |
-| `npx ng build` | **Pass**, no warnings; initial 344.87 kB raw / **91.24 kB** transferred |
+| `npx ng test --watch=false` | **119/119 pass**, 18 files (session 6; 116 at its start) |
+| `npx ng build` | **Pass**, no warnings; initial 344.92 kB raw / **91.28 kB** transferred |
 | `npm audit --omit=dev` | 2 high (Angular router SSR-only; zod in CLI tooling): F8, needs approval |
-| axe-core 4.14.1 | **0 violations on all 46 routes, light and dark** (admin session) |
+| axe-core 4.14.1 | **0 violations on all 46 routes, both edit pages and sign-in, light and dark** (session 6 final build) |
 
 ## Live POS sale (Browser, admin, dev API)
 
@@ -49,6 +51,20 @@ All 46 routes opened through the sidebar as admin: each showed its `h1`, no requ
 fixes. Found and fixed: POS cart scroll region not keyboard-reachable; courier-board button name; staff report
 list markup; employee card `dl`/heading order.
 
+## Session 6 verification (Browser, admin, dev API, read-only)
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Sign-in accessibility re-scan (`127.0.0.1:4400/login`, own storage origin) | axe 0, light + dark, clean and error states. **Fixed:** field errors not linked to their inputs (all forms), focus not moved to the first invalid field |
+| 2 | Screen-reader exposure (no NVDA/JAWS installed: accessibility tree + live-region capture) | **Fixed:** silent in-app navigation (page name now announced), silent POS add-to-cart (now announced), loading bar outside landmarks. Dialogs, Ctrl+K combobox/listbox, toasts: pass. Real NVDA listening pass still open |
+| 3 | 200 % zoom (640×450 CSS px) and 400 % reflow (320×256) | All 46 routes + sign-in: no horizontal page scroll, no control off-screen |
+| 4 | All 46 admin routes re-checked on the final build | axe 0 light + dark, every `h1`, no request ≥ 400. Edit invoice / edit purchase also 0. **Fixed:** Rate box cut "3200" to "320" in editor tables; "1 lines"/"1 units" wording |
+| 5 | 13 screenshots reviewed | No passwords, tokens or real customer data. Visible: admin user name "Aman" (all), production API host on settings-light (already in `docs/DEPLOYMENT.md`), demo names. Three pre-date small UI fixes (see `docs/screenshots/README.md`) |
+| 6 | English and Bangla guides | Same structure and facts; each links the same 7 screenshots, all resolve (the other 6 are indexed in `docs/screenshots/README.md`); every UI label named exists in the code. **Fixed:** step 4.2 (cart is on screen at ≥ 1280 px; Review & pay only on smaller screens), both languages |
+| 7 | Backlog review | No safe, unblocked item left. Open: F8 (approval), P4.4 (approval), D6 (approval + API), P2.1 (B9), P5.6 (B12), P5.1 real NVDA pass (manual) |
+| 8 | Backend hand-over | `docs/BACKEND-HANDOVER.md` consolidated: B1, B2, B10, B4, B12 each with impact, wanted fix, acceptance test and frontend follow-up |
+| — | Kept test data | Sale BLI26120001 and QA TEST CUSTOMER (session 5) confirmed present (read-only) |
+
 ## Other observations
 
 - Daily sales report "Still due" ৳560,000 vs invoice list ৳460,000: the report is the server's figure and
@@ -64,11 +80,12 @@ non-admin tokens see only their own rows (`docs/BACKEND-HANDOVER.md`).
 
 ## Not verified
 
-- Sign-in page re-scan (would sign the admin out); screen reader; 200 % zoom.
+- A real screen-reader listening pass (NVDA/JAWS): exposure was verified, voicing was not.
 - Walk-in sale behaviour (B12).
 - Production (not deployed).
 
-## Session-5 commits (local, not pushed)
+## Local commits (not pushed)
 
 `94dcaa4`, `acdbf07`, `adce0d3`, `861f261`, `2c387f4` (pass 1) · `db6011f` POS branch + −0 ·
-`ce74734` accessibility sweep · `ca13e16` discard-draft guard · plus the documentation commit for pass 2.
+`ce74734` accessibility sweep · `ca13e16` discard-draft guard · `4ff9f7a`, `a9fe631` docs. Session 6: `626ba74` accessibility and editor fixes,
+plus the session-6 documentation commit.

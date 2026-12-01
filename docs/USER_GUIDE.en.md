@@ -43,7 +43,8 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
 
 1. Open **POS Terminal**. Scan a barcode or type an item code or name in the search box; or tap an item card.
    Category chips filter the cards.
-2. Open **Review & pay** to see the cart. Change quantities with − / +, or remove a line.
+2. The cart (**Current sale**) is on the right on a wide screen; on a smaller screen open it with **Review & pay**
+   at the bottom. Change quantities with − / +, or remove a line.
 3. Check the **Branch**: the stock leaves this branch. Pick it once; this computer remembers it for the next
    sales. Then pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
    "agreed rate".

@@ -1,19 +1,20 @@
 # Next session checkpoint
 
-Updated: 2026-12-01, end of session 5 (pass 2, admin signed in by the user).
+Updated: 2026-12-01, end of session 6 (verification pass, admin session kept signed in).
 
 ## State
 
-- **Branch:** `main`. Latest commit: run `git log -1` (the session ended with a documentation commit after
-  `ca13e16`). `origin/main` = `f89b984`; everything after it is **local only**. The user does not want pushes.
+- **Branch:** `main`. Latest commit: run `git log -1` (session 6 ended with a documentation commit after
+  `626ba74`). `origin/main` = `f89b984`; everything after it is **local only**. The user does not want pushes.
 - **Working tree:** clean after the final commit.
-- **Tests:** `npx ng test --watch=false` → **116/116** (16 files). **Build:** `npx ng build` OK, initial
-  344.9 kB raw / **91.24 kB** transferred, no warnings.
-- **Verified live (admin, dev API):** POS sale BLI26120001: figures, request payload, response, stock,
-  receipt, A4, reprint; discount and overpayment refusals. axe: 0 violations on all 46 routes, light + dark.
-  13 screenshots in `docs/screenshots/`, linked from both guides.
-- **Fixed this session:** POS branch (was always the first listed), −0.00 change, discard-draft guard, B10 POS
-  message, role label, returnUrl, `postBy` fallback, 13 accessibility issues. Details: `IMPLEMENTATION_LOG.md`.
+- **Tests:** `npx ng test --watch=false` → **119/119** (18 files). **Build:** `npx ng build` OK, initial
+  344.92 kB raw / **91.28 kB** transferred, no warnings.
+- **Session 6 verified (admin, dev API, read-only):** sign-in re-scan (on `127.0.0.1:4400`, own storage
+  origin), all 46 routes + both edit pages axe 0 light + dark, 200 % and 400 % reflow on all routes,
+  screen-reader exposure, 13 screenshots, EN/BN guides. Details: `FINAL_QA_REPORT.md`, `ACCESSIBILITY_AUDIT.md`.
+- **Fixed in session 6 (`626ba74`):** `ui-field` errors linked to inputs (all forms), sign-in focus on
+  error, page-name and POS add-to-cart announcements, loading bar `aria-hidden`, editor Rate box width,
+  "1 line"/"1 unit". Guides: step 4.2. Backend hand-over consolidated (B1, B2, B10, B4, B12).
 
 ## Test data kept in the dev database (user's decision, 2026-12-01: keep them)
 
@@ -26,9 +27,11 @@ customer from **Customer registration**.
 
 1. **User:** approvals for F8 (Angular 22.3 update, plan in
    `RELEASE_READINESS.md`), P4.4 test users, D6 deployment.
-2. **Backend owner** (`docs/BACKEND-HANDOVER.md`): B1, B2, B10, B11, B12 (walk-in `customerId: null`?), B4
-   (also in Daily sales "due"), B3, B9.
-3. Optional manual pass: NVDA screen reader, 200 % zoom (P5.1); sign-in page re-scan.
+2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, consolidated in session 6 with acceptance tests): B1, B2,
+   B10, B12 (walk-in `customerId: null`?), B4; also B11, B3, B9.
+3. Manual: a person listening with NVDA/JAWS (P5.1; exposure already verified, no reader installed here).
+   Optional: re-take the three screenshots that pre-date small fixes, with a neutral admin name
+   (`docs/screenshots/README.md`).
 
 ## Important files
 
@@ -46,6 +49,11 @@ customer from **Customer registration**.
   such a scan runs (new chunk names 404 for the old page).
 - Typing straight after opening a combobox can land in the previous field (focus moves a frame later).
 - Files here are CRLF; scripted replacements must normalise line endings. No Python; use Node.
+- Pass multi-line Node scripts through a quoted heredoc (`node - <<'EOF'`); `node -e "…"` in bash eats backticks.
+- With the browser pane hidden, CSS transitions freeze: call `document.getAnimations().forEach(a => a.finish())`
+  before `axe.run`, and emulate a viewport with `resize_window` (`innerWidth` is 0 otherwise).
+- Scan the sign-in page on `http://127.0.0.1:4400/login`: a different storage origin, so the admin session on
+  `localhost:4400` stays signed in.
 
 ## Resume commands
 
