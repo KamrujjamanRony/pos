@@ -488,8 +488,10 @@ dialog[data-closing] {
 }
 
 /* Route content enters with a short rise; the shell keys it by pathname. */
+/* `backwards`, not `both`: a transform animation that keeps filling makes this element the containing block
+ * for fixed descendants (the POS cart sheet), which then widened the scrolling <main> by its parked width. */
 .route-enter {
-  animation: route-in 0.38s var(--ease-out-expo) both;
+  animation: route-in 0.38s var(--ease-out-expo) backwards;
 }
 
 /* Theme switch: the new theme is revealed as a circle from the toggle. */

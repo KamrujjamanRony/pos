@@ -597,7 +597,7 @@ export class PosTerminalPage {
   });
   protected readonly linesLabel = computed(() => {
     const count = this.lines().length;
-    return `${count} ${count === 1 ? 'line' : 'lines'} · ${this.totalQuantity()} units`;
+    return `${count} ${count === 1 ? 'line' : 'lines'} · ${this.totalQuantity()} ${this.totalQuantity() === 1 ? 'unit' : 'units'}`;
   });
 
   constructor() {

@@ -44,7 +44,7 @@ type SortDirection = 'asc' | 'desc';
   imports: [NgTemplateOutlet, UiIcon, UiEmpty, UiSkeleton],
   template: `
     <div class="surface-card overflow-hidden">
-      <div class="overflow-x-auto">
+      <div class="relative overflow-x-auto">
         <table class="w-full border-collapse text-left text-sm">
           <thead>
             <tr class="border-b border-line bg-surface-2/70">

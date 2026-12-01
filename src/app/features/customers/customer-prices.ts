@@ -162,7 +162,7 @@ const deltaPercent = (rate: number, list: number) => (list ? ((rate - list) / li
             <ui-skeleton [count]="5" [height]="40" />
           </div>
         } @else if (visible().length) {
-          <div class="overflow-x-auto">
+          <div class="relative overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead>
                 <tr class="border-b border-line bg-surface-2/40">

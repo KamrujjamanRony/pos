@@ -62,7 +62,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
         </ui-button>
       </ui-page-header>
 
-      <div class="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div class="space-y-4">
           <ui-card heading="Document" icon="file">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -140,7 +140,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
             </div>
 
             @if (lines().length) {
-              <div class="overflow-x-auto">
+              <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm">
                   <thead>
                     <tr class="border-b border-line bg-surface-2/40">

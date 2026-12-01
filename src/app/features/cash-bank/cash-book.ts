@@ -46,14 +46,14 @@ const TH = 'px-4 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
         <ui-stat label="Money out" [value]="outflow()" prefix="৳" icon="arrowUpRight" [series]="2" [upIsGood]="false" />
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-[1fr_20rem]">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <ui-card heading="Account balances" subheading="Opening plus every movement" icon="wallet" [padded]="false">
           @if (loading() && !balances().length) {
             <div class="p-4">
               <ui-skeleton [count]="4" [height]="40" />
             </div>
           } @else {
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead>
                   <tr class="border-b border-line bg-surface-2/60">

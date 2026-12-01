@@ -215,7 +215,7 @@ const EMPTY_BOOKS: Books = {
             <ui-skeleton [count]="5" [height]="40" />
           </div>
         } @else {
-          <div class="overflow-x-auto">
+          <div class="relative overflow-x-auto">
             <table class="w-full text-left text-sm">
               <thead>
                 <tr class="border-b border-line bg-surface-2/60">

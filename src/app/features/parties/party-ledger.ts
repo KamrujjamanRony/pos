@@ -122,7 +122,7 @@ const TH = 'px-4 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
               <ui-skeleton [count]="6" [height]="38" />
             </div>
           } @else if (statement().length) {
-            <div class="overflow-x-auto">
+            <div class="relative overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead>
                   <tr class="border-b border-line bg-surface-2/60">

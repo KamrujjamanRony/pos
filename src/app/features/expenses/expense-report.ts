@@ -131,7 +131,7 @@ const EXPENSE_COLUMNS: Column<ExpenseLine>[] = [
         </div>
       </ui-filter-bar>
 
-      <div class="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <ui-card heading="Spending by head" subheading="Share of the period's withdrawals" icon="pie">
           @if (store.loading()) {
             <ui-skeleton [count]="1" [height]="200" />

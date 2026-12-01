@@ -64,7 +64,7 @@ const COLUMNS = (nameOfMenu: (id: number) => string): Column<MenuItem>[] => [
         (printed)="printReport()"
       />
 
-      <div class="grid gap-4 xl:grid-cols-[1fr_20rem]">
+      <div class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <ui-table
           [rows]="filtered()"
           [columns]="columns()"
