@@ -377,10 +377,14 @@
   border-radius: 0.55rem;
 }
 
-/* Number boxes in editor tables: an auto-layout table squeezes them below their content
- * (a ৳3,200 rate showed as "320"). This width fits 1,050,000.00; the table wrapper scrolls. */
-td .ctl-sm.text-right {
-  min-width: 6.5rem;
+/* Number boxes in editor tables: an auto-layout table squeezed them below their content
+ * (a ৳3,200 rate showed as "320"). Amounts fit 1050000.00, quantities five digits; the
+ * whole invoice line still fits the form at 1280 px, and the table wrapper scrolls below that. */
+td .ctl-sm.text-right[inputmode='decimal'] {
+  min-width: 5.5rem;
+}
+td .ctl-sm.text-right[inputmode='numeric'] {
+  min-width: 3.5rem;
 }
 
 @utility grid-dots {
