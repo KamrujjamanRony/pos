@@ -25,11 +25,11 @@ $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 $version = 'biopro-pos-web-' + (Get-Date -Format 'yyyyMMdd') + '-' + $short
 
 if (-not $SkipTests) {
-  npx ng test --watch=false 2>&1 | Tee-Object -Variable testOut | Out-Null
+  cmd /c "npx ng test --watch=false 2>&1" | Tee-Object -Variable testOut | Out-Null
   if ($LASTEXITCODE -ne 0) { $testOut | Select-Object -Last 30; throw 'Unit tests failed.' }
   $testLine = ($testOut | Select-String 'Tests\s+\S*\s*\d+ passed' | Select-Object -Last 1).Line -replace '\x1b\[[0-9;]*m', ''
 } else { $testLine = 'skipped (-SkipTests)' }
-npx ng build 2>&1 | Tee-Object -Variable buildOut | Out-Null
+cmd /c "npx ng build 2>&1" | Tee-Object -Variable buildOut | Out-Null
 if ($LASTEXITCODE -ne 0) { $buildOut | Select-Object -Last 30; throw 'Production build failed.' }
 $sizeLine = (($buildOut | Select-String 'Initial total').Line -replace '\x1b\[[0-9;]*m', '').Trim()
 
