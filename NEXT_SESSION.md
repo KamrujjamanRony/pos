@@ -1,6 +1,21 @@
 # Next session checkpoint
 
-Updated: 2026-12-01, end of session 7 (final evidence-based audit).
+Updated: 2026-12-01, session 8 (D6 deployment preparation).
+
+## Session 8 (D6): prepared, NOT deployed; waiting for the user
+
+- Release: `release/biopro-pos-web-20261201-d990b5d.zip` (git-ignored), SHA-256
+  `78745EAB87EE45567B6972C4C7A669662C61467E715C2E45B5091D2339FF14AA`, built from `d990b5d`
+  (tests 125/125, initial 89.18 kB). Rebuild: `powershell -ExecutionPolicy Bypass -File deployNew-ReleasePackage.ps1`.
+- Scripts and guide: `deploy/` (`RDP-DEPLOYMENT-GUIDE.md` first). Claude has **no VPS access**; the user runs
+  them over RDP. Every changing script is a dry run unless `-ConfirmProduction`.
+- Verified from the PC (public only): both domains on the same VPS, IIS 10, Let's Encrypt to 2027-02-27,
+  an older build of this app already live with ARR `/api` → API; API prefix `/p`; **B1 open on production**.
+- Release changes: uploads off in production (`features.uploads`, B9); Daily sales "Due (unadjusted)" + note (B4).
+- **Next step:** the user runs `VPS-Preflight.ps1 -CheckSql` and shares the report. Then fill in site name,
+  physical path, API hosting/port, rewrite target, backup state and the IP allowlist, present the 10-point
+  approval list (`RELEASE_READINESS.md` D6) and wait for an explicit yes before Install/Deploy.
+- Do not restart or redeploy the API: it auto-applies EF migrations on start.
 
 ## State
 
