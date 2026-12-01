@@ -17,9 +17,16 @@ Target: WCAG 2.2 AA and zero axe-core violations (project rule). Last run: 2026-
 3. **Unit tests** for focus logic (`layout/layout-state.spec.ts`).
 4. Session 3 (P3.4) in-page WCAG checks on 12 screens + sign-in, both themes: see `TASK_BACKLOG.md`.
 
-Signed in as the restricted test user (devtest01), so only the screens it may open were scanned.
+Pass 1 (restricted test user devtest01) covered the screens it may open. Pass 2 (admin session, same day)
+covered **all 46 app routes** with real demo data, by clicking the app's own links so the scanner stayed
+loaded; every route also had to show its `h1` and make no failed (≥ 400) request.
 
-## Results after the fixes
+## Results
+
+**All 46 routes: 0 violations in light and in dark** (after the fixes below; re-scan of the four affected
+screens in both themes confirmed). Every route rendered its `h1`; no HTTP errors.
+
+Pass 1 detail (restricted user):
 
 | Screen | Light | Dark |
 |---|---|---|
@@ -43,6 +50,11 @@ measured gradient text by canvas sampling: all ≥ 4.5:1.
 | target-size | 2.5.8 Target Size (Minimum) | Combobox "Clear selection" button, 20×20 px, every picker | 24×24 px (fits the existing `pr-14` padding). |
 | color-contrast | 1.4.3 | Ctrl+K: secondary text on the selected row, dark theme 4.15:1 | `text-muted` on the selected row. |
 | Focus order | 2.4.3 | Ctrl+K: Escape/backdrop left focus on `<body>` | Focus returns to the element that had it (`closePalette`); not when the palette navigates. |
+| scrollable-region-focusable | 2.1.1 Keyboard | POS cart lines (scrolling list) | `tabindex="0"`, `role="region"`, named "Cart lines". |
+| label-content-name-mismatch | 2.5.3 | Courier board forward button ("Advance BLI…" vs visible next status) | "Move BLI… to <status>". |
+| list / listitem | 1.3.1 Info and Relationships | Staff & referral report: a custom element sat between `<ul>` and `<li>` | The ranked-list component renders its own `<ul>`. |
+| definition-list | 1.3.1 | Employee cards: an icon element directly inside `dl > div` | Icon moved inside the `<dd>`. |
+| heading-order | 1.3.1 (best practice) | Employee cards were `h3` under the page `h1` | `h2`. |
 
 ## Verified (browser, session 5)
 
@@ -55,9 +67,9 @@ measured gradient text by canvas sampling: all ≥ 4.5:1.
 
 ## Not covered / open
 
-- Screens the test user cannot open (purchases, finance, cash, loans, reports, people, admin users and
-  menus) were not axe-scanned this session; session 3 checked them by in-page inspection only. Needs an
-  admin sign-in (see `NEXT_SESSION.md`).
+- Edit pages (`/sales/invoices/edit`, `/purchase/entries/edit`) were not scanned (they need a document id);
+  they reuse the new-invoice and new-purchase forms, which are clean.
+- Dialogs (editors, confirm) were scanned only where open by default; session 3 inspected them by hand.
 - No screen-reader run (NVDA/JAWS) and no 200 %/400 % zoom sweep this session; responsive checks at 375
   and 768 px are from session 3 (P3.3).
 - The sign-in page was not re-scanned (signing out would end the test session); session 3 found it clean.

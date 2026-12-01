@@ -48,14 +48,20 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] S8 `postBy` no longer falls back to a real user name.
 - [x] axe-core 4.14.1 added (dev only) + `npm run a11y:stage`; 0 violations on reachable screens, light and dark. Fixed: label-in-name (logo link, account button), combobox clear target 24 px, Ctrl+K selected-row contrast, Ctrl+K focus return (`layout-state.spec.ts`).
 - [x] `SECURITY_AUDIT.md`, `ACCESSIBILITY_AUDIT.md`, `PERFORMANCE_AUDIT.md`, `FINAL_QA_REPORT.md`, `RELEASE_READINESS.md` (incl. F8 upgrade plan), `docs/BACKEND-HANDOVER.md`; HSTS step in `docs/DEPLOYMENT.md`; guides EN/BN gained the "No items to sell" row.
-- [B] P4.3 live POS sale in the browser: blocked (devtest01 sees no items, B10; an admin sign-in needs the user).
-- [B] axe scan of screens devtest01 cannot open (purchases, finance, cash, loans, reports, people, admin): needs an admin sign-in.
+- [x] P4.3 live POS sale (admin, dev API): BLI26120001 for QA TEST CUSTOMER; payload `receiveAmount` = payable 5,760 on 6,000 tendered, change 240 shown; 150 % discount and invoice-form overpayment refused with no request; receipt, A4 and list reprint correct. See `FINAL_QA_REPORT.md`.
+- [x] P5.2 (P1) **POS branch**: the POS posted `branches[0]` (alphabetical → Chattogram). Branch picker, remembered per workstation; receipt dialog names the branch; tests (2). `db6011f`.
+- [x] P5.3 "Change to return −0.00" on exact payment → 0.00; test.
+- [x] P5.4 axe sweep of all 46 routes as admin, light + dark: 4 screens fixed (POS cart region, courier button name, staff report list, employee cards). 0 violations. `ce74734`.
+- [x] D4 screenshots: 13 in `docs/screenshots/` (index README), linked from both guides with the worked POS example.
+- [x] P5.5 (P3) New invoice / new purchase: leaving with unposted lines asks "Discard this draft?" (`confirmLeave`, test); "1 items" wording. `ca13e16`.
+- [B] P5.6 Walk-in sales: docs require `customerId`; UI sends `null` (B12). Needs the API owner's answer.
+- [ ] P5.7 Delete test sale BLI26120001 and the QA TEST customer from the dev DB: **waiting for the user's OK**.
 - [ ] P5.1 (P3) Screen-reader (NVDA) pass and 200 % zoom sweep: not done; manual tools.
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
 - [x] D2 Admin and cashier workflows (sections 4 and 11 of both guides)
 - [x] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
-- [B] D4 Screenshots of main screens with Demo data. Blocked: needs an admin sign-in; as devtest01 the POS catalogue is empty and the dashboard mix shows "Unclassified" (B10), which would mislead readers.
+- [x] D4 Screenshots (session 5, admin): see P5 above.
 - [x] D5 Push project code to GitHub `main` (user-approved): fast-forwarded from `f3ee10f` to `cee828f`.
 - [B] D6 Production deployment. Blocked: needs the user's explicit OK, and B1/B2 fixed in the API first.

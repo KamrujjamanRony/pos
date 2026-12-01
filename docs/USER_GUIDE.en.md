@@ -44,14 +44,25 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
 1. Open **POS Terminal**. Scan a barcode or type an item code or name in the search box; or tap an item card.
    Category chips filter the cards.
 2. Open **Review & pay** to see the cart. Change quantities with − / +, or remove a line.
-3. Pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
+3. Check the **Branch**: the stock leaves this branch. Pick it once; this computer remembers it for the next
+   sales. Then pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
    "agreed rate".
 4. Optionally set **Sold by** (employee) and **Referred by**, and a **Discount**: a percent, or a Tk amount after pressing the **%** button next to it (it switches to **৳**).
 5. Choose the payment **Mode**: *Cash* or *Bank*, and the **Account**. Enter **Amount received**, or press
    **Exact**. If the customer hands over more than the payable, the POS shows the **change to return** and records
    only the payable as received. Anything not received stays as due on the invoice. (Cash and Bank are the only payment modes the
    system supports.)
-6. **Complete sale**. You get the invoice number (`BLI…`) with **Print receipt**, **A4 invoice** and **New sale**.
+6. **Complete sale**. You get the invoice number (`BLI…`), the branch and the totals, with **Print receipt**,
+   **A4 invoice**, **Open invoice list** and **New sale**. To print again later, use the printer button on the
+   invoice's row in **Sales → Invoices**, or **Ctrl + K** and the invoice number.
+
+![POS terminal with two items in the cart, the Branch picker and the totals](screenshots/pos-cart-light.jpg)
+
+**Worked example** (checked on the test server): 2 × ALT Reagent Kit at ৳3,200 = ৳6,400; discount 10 % =
+৳640; payable ৳5,760. The customer hands over ৳6,000: the POS shows **Change to return 240.00** and records
+৳5,760 as received, so the invoice shows due ৳0.00.
+
+![Sale completed: invoice number, customer, net, received and due](screenshots/pos-sale-completed-dark.jpg)
 
 **Keyboard shortcuts at the POS** (no mouse needed):
 
@@ -72,6 +83,8 @@ shown in orange under the totals and the sale is not sent. On the **New invoice*
 total is also refused (there is no change there): enter what was actually kept.
 
 ## 5. Sales, returns and courier
+
+![Sales invoices list with totals, filters and per-row view and print](screenshots/sales-invoices-light.jpg)
 
 - **Sales → Invoices**: every invoice with date filters, *Carrying a due* / *Fully settled*. The **Due**
   column takes later receipts into account. Open an invoice to view it, **print** it, or **edit** it (the
@@ -95,6 +108,8 @@ total is also refused (there is no change there): enter what was actually kept.
 - **Stock transfers**: move items between branches; **edit** or **print the challan** from the row.
 - **Opening stock**: starting quantities per branch.
 
+![Stock balance: opening, in, out, balance and value at cost per item](screenshots/stock-light.jpg)
+
 ## 8. Money
 
 - **Receipts** (from customers) and **Payments** (to suppliers): choose the party; their open invoices
@@ -117,6 +132,12 @@ Dashboard: net sales, gross profit, receivables, cash & bank, sales by day, cate
 reorder watchlist. Reports: daily sales, gross profit, top items, staff & referral. Every list and report has
 **Export to CSV** and **Print / PDF**.
 
+![Dashboard with net sales, gross profit, receivables, cash and bank, and charts](screenshots/dashboard-light.jpg)
+
+> The **Daily sales** report's "Still due" comes straight from the server and does not subtract later
+> receipts (known server issue B4). For what a customer still owes, use **Sales → Invoices** (its Due column
+> and Outstanding total do subtract receipts) or the **Customer ledger**.
+
 ## 11. Administrator workflow
 
 1. **Administration → Menu registry**: the screens the API knows; keep them active.
@@ -128,6 +149,11 @@ reorder watchlist. Reports: daily sales, gross profit, top items, staff & referr
 5. **Cash in hand / Bank entry**: create accounts with opening balances before taking money.
 6. **Settings**: theme, connection status (**API and database OK**), and the **print letterhead** (business
    name, address, phone) that heads every printed document.
+   The Connection card shows the API address this build was made for; the web server decides where `/api`
+   really goes, so on a test server it can name the live address while requests go elsewhere.
+
+![Users & access: who can sign in and which screens they get](screenshots/users-light.jpg)
+![Workspace settings: theme, connection status and the print letterhead](screenshots/settings-light.jpg)
 
 ## 12. Printing
 
@@ -146,4 +172,5 @@ printers; invoices and vouchers print on A4.
 | The amount received is more than the net total | Invoice form only: enter the amount actually received. |
 | Your session has expired | Sign in again. |
 | No sales invoice has this number | The number typed in Ctrl+K doesn't exist. |
+| Discard this draft? | You are leaving a new invoice or purchase with lines that were not posted. **Keep editing** stays; **Discard** throws the draft away. |
 | No items to sell (POS) | The catalogue came back empty. For accounts without super-admin rights the server currently shows only items that account registered (a known server issue, B10), so a cashier may see an empty catalogue and customer list. Ask the administrator; this needs a server fix, not a different setting in the app. |

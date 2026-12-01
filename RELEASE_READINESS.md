@@ -11,19 +11,20 @@ API (B1, B2, B10), plus the user approvals listed below.
 
 | Gate | State | Evidence |
 |---|---|---|
-| Automated tests | ✅ 111/111 | `npx ng test --watch=false`, session 5 |
-| Production build | ✅ 91.16 kB transferred initial | `npx ng build`, no warnings |
+| Automated tests | ✅ 116/116 | `npx ng test --watch=false`, session 5 |
+| Production build | ✅ 91.24 kB transferred initial | `npx ng build`, no warnings |
 | Financial maths matches the API rules | ✅ unit + component tests | `invoice-totals.spec.ts` (14), `invoice-totals.wiring.spec.ts` (payload) |
-| Live POS sale in a browser | ❌ not done | Test user sees no items (B10); an admin sign-in needs the user |
+| Live POS sale in a browser | ✅ admin, dev API | BLI26120001: payload, change, prints, reprint (`FINAL_QA_REPORT.md`). Found and fixed the branch bug. |
 | Permissions / route guard | ✅ | `permissions.spec.ts`; browser: devtest01 bounced from `/catalogue/items`, `/admin/settings` |
 | Session renewal | ✅ | `token-refresh.spec.ts` (9) |
 | Security headers / CSP | ✅ | `public/web.config`; whole session-5 run under CSP, no violations |
-| Accessibility (axe) | ✅ on reachable screens | `ACCESSIBILITY_AUDIT.md` |
+| Accessibility (axe) | ✅ all 46 routes, light + dark | `ACCESSIBILITY_AUDIT.md` |
 | Backend B1 anonymous reads | ❌ **blocker** | `docs/BACKEND-HANDOVER.md` |
 | Backend B2 JWT aud/iss | ❌ **blocker** | same |
 | Backend B10 non-admin sees no catalogue | ❌ **blocker for cashier accounts** | same |
 | Angular patch update (F8) | ⚠️ needs approval | below |
-| Screenshots in the guides (D4) | ❌ needs admin sign-in | `NEXT_SESSION.md` |
+| Screenshots in the guides (D4) | ✅ 13 in `docs/screenshots/`, linked from both guides | `NEXT_SESSION.md` |
+| Walk-in sales (B12) | ⚠️ confirm with the API owner | `docs/BACKEND-HANDOVER.md` |
 | HTTPS + HSTS at go-live | to do | `docs/DEPLOYMENT.md` step 3.2 |
 
 ## F8: Angular update plan (not applied: needs approval)
@@ -45,7 +46,7 @@ API (B1, B2, B10), plus the user approvals listed below.
 
 | Action | Why it is needed | Exact request |
 |---|---|---|
-| Admin sign-in in the browser pane | Live POS verification (P4.3) and screenshots (D4) need items and customers, which only an admin token sees (B10) | "Sign in as an admin in the browser pane at http://localhost:4400, then tell Claude." Claude makes one test sale with overpayment, checks the payload, then deletes the sale. |
+| Delete the test data | Test sale BLI26120001 (ALT × 2, ৳5,760, Chattogram) and customer "QA TEST CUSTOMER (session 5)" remain in the dev DB | "Delete BLI26120001 and the QA TEST customer" (dev API only; deleting the sale returns 2 ALT to Chattogram stock) |
 | Create test users (P4.4) | Read-only and cashier accounts to verify permissions with real data | "Create users `qa-readonly` and `qa-cashier` on the dev API" with the menu grants listed in `NEXT_SESSION.md` |
 | Angular patch update (F8) | Security advisories | "Run the F8 update" |
 | Push session-5 commits | You said not to push; listed for completeness | none unless you ask |
@@ -55,8 +56,8 @@ API (B1, B2, B10), plus the user approvals listed below.
 
 1. API owner fixes B1, B2 and B10 (`docs/BACKEND-HANDOVER.md`), and confirms `postBy` is stamped from the token.
 2. Approve and run the F8 update; rerun tests, build and the smoke list above.
-3. Admin-session live checks: a POS sale (payload `receiveAmount` = payable, change shown), an invoice-form
-   overpayment refusal, print and reprint; then delete the test sale.
+3. Repeat the live POS check on the deployed test site with the new Branch picker (done on the dev API in
+   session 5); confirm walk-in behaviour (B12).
 4. Build (`npx ng build`), deploy `dist/pos-biopro/browser` per `docs/DEPLOYMENT.md`, set the API proxy and
    HTTPS; add HSTS once HTTPS-only.
 5. Run the post-deploy smoke test in `docs/DEPLOYMENT.md` §4.

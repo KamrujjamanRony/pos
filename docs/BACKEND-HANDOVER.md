@@ -69,6 +69,11 @@ The frontend then needs no change; its POS shows "No items to sell" only when th
   sent, a user can post under someone else's name and, with B10, choose who can see the record. Please
   confirm the server stamps `postBy` from the token. (Not tested: it needs a write the test user may not
   make.)
+- **B12 walk-in sales:** the docs say `customerId` is required on `POST /p/SalesEntry`, but the frontend
+  offers "Walk-in customer" and sends `null`. Does the API accept `null`? If not, is there a designated
+  walk-in customer record the frontend should use?
+- **B4 in reports:** `Report/DailySales` "due" ignores receipts, like `totalDue`. With the dev data the
+  report says ৳560,000 still due while invoices minus receipts give ৳460,000.
 - **B3** `SalesEntry/Search` own-invoices rule for non-admins: undocumented; reports and the dashboard
   stay company-wide, so the totals and the list disagree for those users.
 - **B9** `/uploads/{file}` and `/p/uploads/{file}` return 404, so gallery images, employee photos and

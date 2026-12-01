@@ -86,7 +86,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
             </div>
           </ui-card>
 
-          <ui-card heading="Lines" [subheading]="lines().length + ' items received'" icon="box" [padded]="false">
+          <ui-card heading="Lines" [subheading]="lines().length + (lines().length === 1 ? ' item' : ' items') + ' received'" icon="box" [padded]="false">
             <ui-button card-actions variant="soft" size="sm" icon="plus" (pressed)="addBlankLine()">Add line</ui-button>
             <div class="border-b border-line bg-surface-2/50 p-3.5">
               <ui-combobox

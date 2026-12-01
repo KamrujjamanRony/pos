@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 5, pass 2 (admin signed in by the user)
+- Environment confirmed: preview server proxies `/api` to `localhost:1005` (local IIS, local SQL `db-POS`, demo data).
+  Removed a plain-text dev password from Claude's memory notes (not in the repo).
+- Live POS sale BLI26120001 (test customer created for it): figures, payload, response, stock, prints and reprint
+  verified (`FINAL_QA_REPORT.md`). Test data left in place pending the user's OK.
+- `features/pos/pos-terminal.ts`: Branch picker (`POS_BRANCH_KEY`), branch in the receipt dialog, `-0` change fix.
+  Tests in `invoice-totals.wiring.spec.ts` (+3). `db6011f`.
+- axe sweep of all 46 routes, light + dark; fixes in `pos-terminal.ts`, `courier-board.ts`, `staff-sales.ts`,
+  `employees.ts` (`ce74734`).
+- 13 screenshots in `docs/screenshots/`; guides EN/BN: branch step, worked example, screenshots, B4 note, Connection note.
+- Docs: KNOWN_ISSUES (B4 detail, B12, F13–F17), BACKEND-HANDOVER (B12, B4), PERFORMANCE (idle traffic),
+  ACCESSIBILITY, FINAL_QA_REPORT, RELEASE_READINESS, backlog P5.2–P5.7.
+- `layout/leave-guard.ts` (`confirmLeave`) on new invoice/purchase: "Discard this draft?" (F16); "1 item" wording. `ca13e16`.
+- Verified: tests 116/116, build 91.24 kB, browser.
+
 ## 2026-12-01 · Session 5 (branch `main`, local commits only)
 - **B10 investigated** (`docs/BACKEND-HANDOVER.md`): HTTP probe, counts only. Non-admin tokens get only rows
   with their own `postBy` from items, customers, suppliers, openings, customer prices and sales; explicit

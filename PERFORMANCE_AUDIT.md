@@ -45,4 +45,10 @@ No HTTP caching of API responses was added: stock and balances must stay live.
 
 ## Findings
 
-None needing a change. Watch item: list sizes once real data is loaded (B6).
+None needing a change. Watch items:
+- List sizes once real data is loaded (B6).
+- **Idle traffic (measured, admin session):** the shell re-reads all 18 lookup lists every 60 s while the
+  tab is visible (`shell.ts` → `lookups.refreshAll`), plus each open screen's own 30 s refresh: about 19
+  small requests a minute per open workstation (~1,100 an hour). It keeps POS prices and pickers current
+  across users and unchanged lists do not re-render. If the API host struggles with many tills, refresh only
+  the lists the open screen uses.
