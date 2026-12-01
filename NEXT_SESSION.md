@@ -16,7 +16,7 @@ Updated: 2026-12-01, end of session 7 (final evidence-based audit).
   B12 confirmed and fixed (customer required in the POS and invoice form). Backend re-probed: B1, B2, B4, B10 open.
 - **Final audit (P7.8):** every matrix row has a status and a page or reason; no safe, unblocked frontend task
   left. F22 fixed (P7.9). Handover rewritten per blocker with acceptance criteria. B1, B2, B4, B9, B10 open.
-- **F8 done** on branch `f8-angular-update` (Angular 22.3.0; runtime audit 0). Backend fixes deferred by the user.
+- **F8 done** and fast-forward merged into `main` (`164b452`) (Angular 22.3.0; runtime audit 0). Backend fixes deferred by the user.
 - **Tests:** `npx ng test --watch=false` → **125/125** (19 files). **Build:** `npx ng build` OK, initial
   349.36 kB raw / **89.08 kB** transferred, no warnings.
 - **Session 6 verified (admin, dev API, read-only):** sign-in re-scan (on `127.0.0.1:4400`, own storage
@@ -37,7 +37,7 @@ customer from **Customer registration**.
 
 ## What is left (needs someone else)
 
-1. **User:** whether to merge `f8-angular-update` into `main`; P7.5 left open by the user (ContactMail / forgot-password; needs a mail server, do not send),
+1. **User:** P7.5 left open by the user (ContactMail / forgot-password; needs a mail server, do not send),
    D6 deployment. Optional: one test upload to re-check B9.
 2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, re-probed in session 7): B1, B2, B10, B4, B9. B12 needs
    no API change (optional clearer error); B11 is answered by the docs.
