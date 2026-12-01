@@ -5,8 +5,8 @@ Updated: 2026-12-01, end of session 6 (verification pass + screenshot cleanup).
 ## State
 
 - **Branch:** `main`. Latest commit: run `git log -1` (session 6 ended with a documentation commit after
-  `319549c`). `origin/main` = `a9fe631` (pushed 2026-12-01 12:30, before session 6; not by session 6). Session-6
-  commits are **local only**. The user does not want pushes.
+  `319549c`). `origin/main` = `a704047` (pushed 12:30 and 12:52 on 2026-12-01 from outside this session). Commits
+  after it (`319549c` onward) are **local only**. The user does not want pushes.
 - **Working tree:** clean after the final commit.
 - **Tests:** `npx ng test --watch=false` → **119/119** (18 files). **Build:** `npx ng build` OK, initial
   345.09 kB raw / **91.31 kB** transferred, no warnings.
