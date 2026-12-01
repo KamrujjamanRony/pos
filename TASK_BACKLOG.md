@@ -18,7 +18,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] Tests: `document-lookup.spec.ts`, `settlement.spec.ts`
 
 ## P2: business workflow completion
-- [B] P2.1 Image links `{api}/uploads/{file}` + `/uploads` proxy rule (dev proxy and `web.config`). Blocked: the dev API serves no uploads (B9), so it can't be verified.
+- [B] P2.1 Image links `{api}/uploads/{file}` + `/uploads` proxy rule. Blocked by B9: files are not served and the docs do not say whether the base includes `/p`; the frontend will not guess a URL.
 - [x] P2.2 Customer price list: use `CustomerItemPrice/SaveAll` for a new customer's list (one call instead of one per item)
 - [x] P2.3 API/database health indicator from `GET /p/T` (Settings → Connection, with Recheck)
 - [x] P2.3b Warning under the top bar when the API or database is down (`core/lib/connection.ts`, `layout/connection-banner.ts`). Policy: no extra requests while healthy; a network failure or 5xx triggers one `GET /T` (bursts share it); only while failing, recheck every 30 s and on `online`; any successful response clears it. Tells offline / API down / database down apart; "Check now" button; announced via `role=status`. Tests: `connection.spec.ts` (6). Browser: page fetch forced to fail → banner + toast; restored → Check now clears it.
@@ -99,6 +99,15 @@ Work top to bottom; a blocked task never stops the ones after it.
       menu for every non-guest; one shared `auth.confirmLogoutAll()` (Settings uses it too). Tests `auth.spec.ts` (3)
       → 125/125. Browser: read-only menu shows only the two sign-out items, admin unchanged, axe 0; logout-all run
       as qa-readonly → 200 and signed out; API: both devices' refresh tokens then 401.
+
+- [x] P7.8 Final evidence-based audit: all 195 matrix rows checked by script (each has a status; every non-E row a
+      page/workflow; every E/D/F row a reason). Fresh anonymous read-only probe (no sign-in, no writes): B1, B4 open;
+      B9 not re-testable (no stored file); kept records unchanged. `docs/BACKEND-HANDOVER.md` rewritten per blocker
+      (endpoint, expected, actual, reproduce, evidence, impact, fix, acceptance criteria) incl. the exact reason
+      cashier sales fail (B10). Remaining frontend: none that is safe and unblocked (P2.1 waits for B9's URL).
+- [x] P7.9 F22 fixed: invoice and purchase line tables no longer scroll sideways at 1280 px with the sidebar open
+      (tighter cell padding, "No." line-number header with a screen-reader label, item column 11/10 rem). Browser:
+      0 px overflow, Rate/Cost values fit, remove button in view, axe 0; 1024 and 768 px unchanged (no overflow).
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)

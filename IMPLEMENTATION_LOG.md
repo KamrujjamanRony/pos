@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 7 (part 3): final audit
+- Matrix check by script: 195 rows, 195 unique; each has a status, every non-E row a page, every E/D/F row a reason
+  (one terse D note expanded). Fresh anonymous read-only probe at 10:59 UTC (no sign-in, since that stores a refresh
+  token; no writes): B1 open (employee NID/salary readable), B4 open (report due 560,000 vs outstanding 460,000), B9
+  not re-testable (no stored file; the docs' URL base is ambiguous). Kept records unchanged.
+- `docs/BACKEND-HANDOVER.md` rewritten: B1, B2, B10, B4, B9 each with endpoints, expected (docs), actual,
+  reproduction, evidence, impact, required fix, acceptance criteria; B10 section names the exact POS data a cashier
+  lacks (items, customers).
+- F22 fixed in `sales-form.ts` / `purchase-form.ts` (padding, "No." header with sr-only "Line number", item min
+  width). Browser at 1280/1024/768 px: no sideways scroll, values fit, axe 0. Tests 125/125, build OK.
+
 ## 2026-12-01 · Session 7 (part 2): test users and role E2E
 - With the user's OK, created `qa-readonly` (view on every screen except Admin) and `qa-cashier` (Sales Entry,
   Sales Return, Customer Registration, Receipt: view + create; Branch, Item Registration, Cash In Hand: view) through

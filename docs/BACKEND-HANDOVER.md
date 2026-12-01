@@ -1,167 +1,130 @@
 # Backend handover: API issues the frontend cannot fix
 
 For the owner of the BioPro POS .NET API (`D:\IIS\pos\server`, no source in this repository).
-Consolidated 2026-12-01 (session 6); every item re-probed in session 7 (see "Session 7 recheck"). Evidence comes from plain HTTP calls against the dev API
-`http://localhost:1005/p` and from the API docs (`D:\IIS\pos\docs\30-11-2026\docs\README.md`, cited
-as "docs §line"). No credentials or tokens are reproduced here.
+Updated 2026-12-01 (session 7, final audit). Evidence comes from plain HTTP calls against the dev API
+`http://localhost:1005/p` and from the API docs (`D:\IIS\pos\docs\30-11-2026\docs\README.md`, cited as
+"docs §line"). Only status codes, counts and totals were recorded; no credentials or tokens appear here.
+
+**How the evidence was collected.** "Anonymous" = no `Authorization` header. "Non-admin token" = signed in as a
+dev test user without the `IsSuperAdmin` claim (`devtest01`, `qa-readonly`, `qa-cashier`; their passwords are kept
+outside the repository). The final audit (10:59 UTC) used anonymous read-only calls only, because signing in stores
+a refresh token in the database; B2 and B10 therefore cite the token probes made earlier the same day (session 7).
 
 ## Summary
 
-| # | Severity | Blocks | Problem in one line | Frontend change after the fix |
+| # | Severity | State | Blocks | Frontend after the fix |
 |---|---|---|---|---|
-| **B1** | Critical | Any deployment with real data | Every read endpoint answers without a token | None |
-| **B2** | High | Any deployment with real data | JWT `aud`/`iss` are placeholders | None |
-| **B10** | High | Cashier (non-admin) accounts | Non-admins see only rows they posted, even master data | None |
-| **B4** | Medium | Accurate "due" in lists and reports | `totalDue` never reflects later receipts/payments; no list-level outstanding | Optional: drop the client workaround |
-| **B12** | Low (confirmed; frontend done) | Walk-in counter sales | `customerId: null` is refused with an unhelpful 400; docs require a customer | Done (s7): customer required. Optional API: a clearer error code |
+| **B1** | Critical | Open (re-probed 10:59 UTC) | Any deployment with real data | No change |
+| **B2** | High | Open (token probe, session 7) | Any deployment with real data | No change |
+| **B10** | High | Open (token probe, session 7) | **Every non-admin account; cashier POS sales are impossible** | No change |
+| **B4** | Medium | Open (re-probed 10:59 UTC) | Correct "due" in the Daily sales report | Optional: drop the list workaround |
+| **B9** | Medium | Open; not re-testable (no stored file) | Gallery images, employee photo/NID/documents | Build links once the URL is confirmed (P2.1) |
+| B12 | Low | Closed in the frontend (customer required) | — | Done |
 
-Order of work suggested: B1 → B2 → B10 → B4 (B12 needs no API change).
-
-## Session 7 recheck (2026-12-01, dev API, read-only; counts and status codes only)
-
-| # | Fresh result | State |
-|---|---|---|
-| B1 | No token: `ItemRegistration`, `CustomerRegistration`, `SupplierRegistration`, `SalesEntry`, `Employee`, `Receipt`, `Menu` Search → 200 with rows; `CashBook/Balance`, `Loan/Balance`, `PartyLedger/CustomerBalance`, `Stock/Search`, `Report/DailySales`, `SalesEntry/ByInvoiceNo/…` → 200. `User/Search` → 401. Note: the docs mark these reads "—" (no auth), so this is the documented design, but it still exposes all business data. | **Open** |
-| B2 | Fresh non-admin token: `aud` = `https://your-frontend-domain.com`, `iss` = `https://localhost:1001`. | **Open** |
-| B10 | Non-admin token vs no token, body `{}`: items 0 vs 2, customers 0 vs 2, suppliers 0 vs 1, sales 0 vs 4, customer prices 0 vs 2; branches 2 vs 2, stock 2 vs 2. | **Open** |
-| B4 | `SalesEntry/Search` Σ`totalDue` = 560,000; receipt allocations 100,000; `Report/DailySales` Σ`totalDue` = 560,000 (UI list shows 460,000). | **Open** |
-| B12 | `POST /SalesEntry` with `customerId: null` (and no lines, so nothing could be saved) → 400 `VALIDATION_ERROR` "The request field is required." (the whole body fails to bind). Same body with `customerId: 1` → 400 "At least one product is required." So `null` is refused before any business check. | **Confirmed**; frontend fixed |
-| B11 | Docs (§19) now say the server stamps `postBy` from the token and ignores the body value. Not write-tested. | Answered on paper |
-| B9 | Gallery has 0 images and the only employee has no photo/NID/documents, so there is no stored file to request. | **Unverified** (no test file; uploading one needs approval) |
-| Writes | No token → 401 on POST/PUT/DELETE `Branch`; non-admin without the grant → 403 "Required permission 'create' on menu 'Branch'"; guest `g-token` → 401 on writes and `User/Search`. | Working as documented |
-| B5 | The non-admin token carries `Permission_*` claims for every top-level menu (Admin, Expense, Loan, …) although the user is granted none of them; the frontend ignores claims and reads only `userMenu` grants. | Open (low); not used |
-
-Related questions that are not part of this hand-over set are at the end (B11, B3, B9).
+Suggested order: B1 → B2 → B10 → B9 → B4. None of these is marked fixed in any project document until a fresh
+probe shows the acceptance criteria below passing.
 
 ---
 
-## B1 · Critical · Reads work without a token
+## B1 · Critical · Business data readable without a token
 
-**What happens:** `POST /p/{Module}/Search`, `/Ledger`, `/Balance`, `/Report/*`, `/Outstanding/{id}` and
-`GET /By…No/{no}` return 200 with full data and no `Authorization` header. The docs mark these routes `—`
-(no auth), so it is by design today.
-
-**Impact:** anyone who can reach the API reads customers, employees (NID, salary), invoices, cash, bank and
-loan balances.
-
-**Wanted:** `[Authorize]` plus the module's `view` permission on every read. Keep anonymous only
-`Authentication/Login`, `guest-token`, `refresh-token` and `GET /T` (health).
-
-**Acceptance test:** `POST /p/CustomerRegistration/Search {}` with no header → 401. Same call with a valid
-token of a user granted Customer `view` → 200 with rows.
-
-**Frontend:** no change. It already sends the bearer token on every call except the three auth routes, and
-handles 401 by renewing the token once, then signing out (`token-refresh.spec.ts`).
+| | |
+|---|---|
+| **Endpoints** | `POST /p/{Module}/Search` for every module except `User`; `POST /p/CashBook/Balance`, `/Ledger`; `POST /p/Loan/Balance`, `/Ledger`; `POST /p/PartyLedger/*`; `POST /p/Report/*`; `POST /p/Stock/Search`, `/Ledger`; `GET /p/{Module}/By…No/{no}`; `GET /p/{Receipt,Payment}/Outstanding/{id}` |
+| **Expected (docs)** | The docs mark these reads "—" (no auth), so today's behaviour is **as documented**. It is still a release blocker: the data includes personal and financial records. |
+| **Actual** | No token → 200 with rows: `CustomerRegistration` 2, `Employee` 1, `SalesEntry` 4, `Receipt` 1, `Payment` 1, `CashBook/Balance` 2, `Loan/Balance` 1, `PartyLedger/CustomerBalance` 1, `GET SalesEntry/ByInvoiceNo/BLI26120001` 200. Employee rows include `mobileNumber`, `nidNumber`, `presentAddress`, `permanentAddress`, `salary`, `nidCardUrl`. Only `User/Search` → 401. |
+| **Reproduce** | `curl -s -X POST http://localhost:1005/p/Employee/Search -H "Content-Type: application/json" -d "{}"` |
+| **Evidence** | Session 5, session 7 and the final anonymous probe (2026-12-01 10:59 UTC). |
+| **Impact** | Anyone who can reach the API reads customers, employees (NID, salary), invoices, cash, bank and loans. |
+| **Required fix** | `[Authorize]` plus the module's `view` permission on every read. Anonymous only for `Authentication/Login`, `refresh-token`, `guest-token`, `forgot-password`, `reset-password` and `GET /p/T`. Update the docs. |
+| **Acceptance criteria** | 1. `POST /p/CustomerRegistration/Search {}` without a header → 401. 2. Same call with a token whose user has Customer Registration `view` → 200 with rows. 3. Same call with a token lacking that `view` → 403 naming the menu. 4. `GET /p/T` still 200 anonymously. |
+| **Frontend** | No change needed. It sends the bearer token on every call except the auth routes and renews once on 401 (`token-refresh.spec.ts`). |
 
 ## B2 · High · Placeholder JWT audience and issuer
 
-**What happens:** tokens carry `aud = https://your-frontend-domain.com` and `iss = https://localhost:1001`.
+| | |
+|---|---|
+| **Endpoints** | `POST /p/Authentication/Login`, `POST /p/Authentication/refresh-token` (the tokens they issue) |
+| **Expected** | Tokens bound to this deployment (real `aud`/`iss`, validated). |
+| **Actual** | `aud` = `https://your-frontend-domain.com`, `iss` = `https://localhost:1001` (decoded from a fresh non-admin token, session 7). |
+| **Reproduce** | Sign in, split the returned `token` on `.`, base64url-decode the middle part, read `aud` and `iss`. |
+| **Impact** | Tokens are not tied to this API/site; any service sharing the signing key accepts them. |
+| **Required fix** | Real values in the JWT settings (`iss` = API origin, `aud` = site origin) with `ValidateIssuer` and `ValidateAudience` on. |
+| **Acceptance criteria** | 1. A fresh token shows the real `aud`/`iss`. 2. A token signed with the right key but another `aud` → 401. |
+| **Frontend** | No change (it never reads `aud`/`iss`). |
 
-**Impact:** tokens are not bound to this deployment; any service that trusts the same key accepts them.
+## B10 · High · Non-admins see only rows they posted: cashier POS sales are impossible
 
-**Wanted:** real values in the API's JWT settings (for example `iss` = the API origin,
-`aud` = the site origin), and `ValidateIssuer` / `ValidateAudience` = true.
+| | |
+|---|---|
+| **Endpoints** | `POST /p/ItemRegistration/Search`, `/CustomerRegistration/Search`, `/SupplierRegistration/Search`, `/ItemOpening/Search`, `/CustomerOpening/Search`, `/CustomerItemPrice/Search`, `/SalesEntry/Search`, `/Receipt/Search` (and, by the same rule, `/Employee/Search`; its table has `postBy`, not probed with a token) |
+| **Expected (docs)** | `Search` with `{}` returns the full list (docs: "Send `{}` for the full list"). No row-level rule is documented. Write permission is per menu and action. |
+| **Actual** | With a non-admin token, every table with a `postBy` column returns **only the rows that user posted**; an explicit `{"id": n}` or `{"postBy": …}` filter is overridden. All 200, `success: true`, empty lists. Tables without `postBy` (branches, lookups, cash accounts, stock) are unaffected. |
+| **Evidence** | `qa-cashier` (session 7), body `{}`: items **0** (anonymous 2), customers **0** (2), sales **0** (4), receipts **0** (1); branches 2 (2), stock 2 (2), cash in hand 1 (1). `qa-readonly` the same. `devtest01` (session 5): suppliers, item/customer openings, customer prices also 0. Anonymous final probe: `ItemRegistration`, `CustomerRegistration`, `Employee`, `CustomerItemPrice` rows carry `postBy`; `Branch`, `Referred`, `CashInHand`, `CashAtBank` do not. |
+| **Reproduce** | Sign in as a non-admin with Item Registration `view`; `POST /p/ItemRegistration/Search {}` with the token → `[]`; without the token → all items. |
+| **Impact** | See "Why cashier sales are blocked" below. Also: non-admin managers see empty customer, supplier and invoice lists while dashboards and reports (no `postBy` filter) show company-wide totals. |
+| **Required fix** | Master data (items, customers, suppliers, employees, openings, customer prices) visible to every user with the module's `view` grant, whoever posted it. If own-rows scoping is intended for documents (invoices, receipts), document it and keep it to those routes. Apply one rule to anonymous calls too (see B1). |
+| **Acceptance criteria** | With a `qa-cashier` token: 1. `ItemRegistration/Search {}` returns the same items as an admin. 2. `CustomerRegistration/Search {}` returns the same customers as an admin. 3. `Employee/Search {}` returns the employees. 4. In the app, `qa-cashier` opens `/pos`, adds an item, picks a customer and completes a sale (200 with an invoice number), and the stock falls by the quantity sold. |
+| **Frontend** | No change needed. The POS already shows "No items to sell" with a B10 explanation for non-admins (`pos-terminal.empty.spec.ts`). |
 
-**Acceptance test:** decode a fresh token: `aud`/`iss` show the real origins; a token signed with the
-right key but a wrong `aud` is refused with 401.
+### Why cashier sales are blocked (exact data the POS lacks)
 
-**Frontend:** no change (it never reads `aud`/`iss`).
+A cashier (`qa-cashier`: Sales Entry `create`, Customer Registration `create`, Item Registration / Branch /
+Cash In Hand `view`) opens `/pos`. The screen loads these lists:
 
-## B10 · High · Signed-in non-admins see only rows they posted; anonymous callers see everything
+| POS needs | Call | Cashier gets | Effect |
+|---|---|---|---|
+| Items to sell | `POST /p/ItemRegistration/Search {}` | **0 rows** (B10) | No product tiles: "No items to sell". No line can be added, and `POST /p/SalesEntry` needs at least one line ("At least one product is required.") |
+| Customer (required) | `POST /p/CustomerRegistration/Search {}` | **0 rows** (B10) | No customer to pick; the API refuses a sale without one (B12). The cashier could register a customer, but still has no items. |
+| Sold by | `POST /p/Employee/Search {}` | expected 0 (same rule; not probed with a token) | Optional field; not blocking. |
+| Agreed rates | `POST /p/CustomerItemPrice/Search` | 0 rows (B10) | List prices apply; not blocking. |
+| Branch, cash/bank accounts, stock | `Branch`, `CashInHand`, `CashAtBank`, `Stock/Search` | full lists | Work. |
 
-**Symptom:** a user without the `IsSuperAdmin` claim (test user `devtest01`, granted Item/Customer/Sales
-`view`) gets an empty POS catalogue and customer list.
-
-**Probe** (same body `{}` for every call; counts only):
-
-| Route | Anonymous | devtest01 token |
-|---|---|---|
-| `ItemRegistration/Search` | 2 | **0** |
-| `CustomerRegistration/Search` | 1 | **0** |
-| `SupplierRegistration/Search` | 1 | **0** |
-| `ItemOpening/Search` | 1 | **0** |
-| `CustomerOpening/Search` | 1 | **0** |
-| `CustomerItemPrice/Search` | 2 | **0** |
-| `SalesEntry/Search` | 3 | **0** (B3) |
-| `Stock/Search`, `Branch/Search`, `Category/Search`, `Unit`, `Brand`, `Origin`, `Area`, `Referred` | n | n (same) |
-
-- Every route that returns 0 belongs to a table with a `postBy` column, and all existing rows have
-  `postBy = "Aman"`. Every unaffected route has no `postBy` column.
-- With the token **and** an explicit filter (`{"postBy":"Aman"}` or `{"id": <existing id>}`) the result is
-  still 0, so the server replaces or overrides the filter for non-admins.
-- All calls are 200 with `success: true`: no permission error, just an empty list.
-
-**Conclusion:** an undocumented row-level rule "non-super-admins see only rows where `postBy` = their user
-name", applied to master data as well as to invoices. Not a frontend defect (the app sends the `{}` body the
-docs describe) and not a menu-permission problem (the `view` grants are in the token).
-
-**Wanted (pick one and document it):**
-1. Master data (items, customers, suppliers, openings, customer prices) visible to every user with the
-   module's `view` grant, regardless of `postBy`. Most likely intended: a cashier sells items they did not
-   register.
-2. If own-rows scoping is intended for documents (B3), keep it for `SalesEntry`/returns only, and document it.
-3. Either way, the same rule for anonymous calls (today anonymous sees more than a signed-in user; see B1).
-
-**Acceptance test:** sign in as a non-admin with Item Registration `view`;
-`POST /p/ItemRegistration/Search {}` with the bearer token returns the same rows as for an admin.
-
-**Frontend:** no change. The POS shows "No items to sell" (with this explanation for non-admins) only while
-the list is really empty (`pos-terminal.empty.spec.ts`).
+So the sale is blocked by the **item catalogue** (and the customer list) coming back empty for a signed-in
+non-admin. The cashier's permissions are correct: the server accepts their `POST /p/SalesEntry` (it reaches
+validation, 400 "At least one product is required." for a body with no lines) and refuses what they were not
+granted (403).
 
 ## B4 · Medium · "Due" never reflects later receipts and payments
 
-**What happens:** per the docs, `totalDue` = `netTotal − receiveAmount` on sales (docs §1227) and
-`netTotal − cashPayment` on purchases (docs §992), fixed at the time of the invoice. Receipts and supplier
-payments settle invoices later (docs §1675–1764), but nothing on `SalesEntry/Search`,
-`PurchaseEntry/Search` or `Report/DailySales` (`totalDue`, docs §1852) changes. The only settled figure is
-`GET /Outstanding/{partyId}`, **one party at a time**.
+| | |
+|---|---|
+| **Endpoints** | `POST /p/SalesEntry/Search`, `POST /p/PurchaseEntry/Search` (`totalDue`), `POST /p/Report/DailySales` (`totalDue`) |
+| **Expected (docs)** | `totalDue` = `netTotal − receiveAmount` at entry (docs §1227, §992); receipts and payments settle invoices later (docs §1675–1764). The docs do not say whether reports show the settled or the original due. |
+| **Actual** | `totalDue` never changes after a receipt/payment. Final probe: Σ invoice `totalDue` = ৳560,000; receipt allocations = ৳100,000 (all against BLI26110001, whose `totalDue` is still ৳560,000); `Report/DailySales` Σ`totalDue` = **৳560,000**; actual outstanding = **৳460,000**. Only `GET /Outstanding/{partyId}` gives settled figures, one party at a time. |
+| **Reproduce** | `POST /p/Report/DailySales {"fromDate":"2020-01-01","toDate":"2026-12-31"}` and sum `totalDue`; compare with `POST /p/Receipt/Search {}` allocations. |
+| **Impact** | The Daily sales report overstates receivables by every later receipt (here ৳100,000). Any client trusting `totalDue` does the same. |
+| **Required fix** | Either add the settled amount / outstanding to each `SalesEntry` and `PurchaseEntry` row and a settled due to `Report/DailySales`, or provide an `Outstanding/Search` for all parties at once. Document which "due" each report shows. |
+| **Acceptance criteria** | After a receipt of X against an invoice: 1. that invoice's row in `SalesEntry/Search` shows X less outstanding; 2. that day's `Report/DailySales` due falls by X (or the docs state it is the original due, and a settled figure is offered elsewhere). Same for purchases and payments. |
+| **Frontend** | Invoice and purchase lists already compute the settled due (`salesWithSettlements`, `purchasesWithSettlements` in `src/app/core/lib/pos-api.ts`); the Daily sales report shows the server figure and both user guides explain it. |
 
-**Evidence (dev data, session 5):** after a ৳100,000 receipt against BLI26110001, the Daily sales report
-still says ৳560,000 due; invoices minus receipts give ৳460,000 (the invoice list shows ৳460,000 because
-of the frontend workaround below).
+## B9 · Medium · Uploaded files are not served (and the URL is ambiguous)
 
-**Impact:** any client that trusts `totalDue` overstates receivables and payables; reports disagree with
-the ledgers.
+| | |
+|---|---|
+| **Endpoints** | `POST/PUT /p/ImageGallery` (multipart), `POST /p/ImageGallery/Search`, `POST/PUT /p/Employee` (multipart), `POST /p/Employee/{id}/Documents`; static files under `wwwroot/uploads` |
+| **Expected (docs §1550)** | "Saved files land in `wwwroot/uploads` … the client builds the link as `{apiBaseUrl}/uploads/{fileUrl}`", the same for the gallery. |
+| **Actual** | Sessions 3–5: for stored files, `http://localhost:1005/uploads/{file}` and `http://localhost:1005/p/uploads/{file}` both returned 404. Final probe: no stored file exists (gallery 0 images, the only employee has no photo, NID or documents), so it cannot be re-tested without an upload; `GET /uploads/` → 404, `GET /p/uploads/` → 405. |
+| **Ambiguity** | The docs do not say whether `{apiBaseUrl}` includes the `/p` path base. The frontend will not guess a URL. |
+| **Reproduce** | Upload any image through `POST /p/ImageGallery`, take `imageUrl` from `Search`, request both URLs above. |
+| **Impact** | Gallery thumbnails, employee photos, NID cards and documents cannot be shown or opened. 4 operations stay "D" in `API_COVERAGE.md`. |
+| **Required fix** | Serve `wwwroot/uploads` (static files middleware, and for IIS the matching handler), and state the exact public URL pattern in the docs (with or without `/p`). |
+| **Acceptance criteria** | 1. After an upload, `GET {documented base}/uploads/{imageUrl}` → 200 with the right `Content-Type`. 2. Same for an employee photo and a document. 3. The docs give the base URL explicitly. |
+| **Frontend** | P2.1 is ready to do once the URL is confirmed: build links from the documented base and add the proxy / `web.config` rule. |
 
-**Wanted (either):**
-1. Add `settledByVouchers` and `outstandingAmount` (the fields `/Outstanding` already computes) to each row
-   of `SalesEntry/Search` and `PurchaseEntry/Search`, and a settled "due" to `Report/DailySales`; or
-2. an `Outstanding/Search` for all parties at once (`{ fromDate, toDate, branchId }`).
-Also document which "due" each report shows.
+## B12 · Low · Walk-in sales (closed in the frontend)
 
-**Acceptance test:** record a receipt of X against an invoice; that invoice's row in `SalesEntry/Search` and
-the day's `Report/DailySales` due both drop by X.
-
-**Frontend today:** lists compute the settled due themselves (`salesWithSettlements`,
-`purchasesWithSettlements` in `src/app/core/lib/pos-api.ts`: one extra `Receipt/Search` or `Payment/Search`
-from the start of the date range, whose allocation lines are subtracted per invoice). The Daily sales report
-shows the server figure, and both user guides explain the difference. After the fix the workaround can be
-removed (one request less per list); nothing breaks if it stays.
-
-## B12 · Low · Walk-in sales: `customerId: null` is refused (confirmed session 7)
-
-**What happens:** the docs say `branchId`, `customerId` and at least one `details` row are required on
-`POST /p/SalesEntry` (docs §1170) and that `customerId` is checked against `tb_CustomerRegistration`. The
-POS and the New invoice form offer **Walk-in customer** (the default), which sends `customerId: null`.
-
-**Evidence (session 7, a body that cannot save anything because it has no lines):** `customerId: null` →
-400 `VALIDATION_ERROR`, details "The request field is required." (model binding rejects the whole body);
-`customerId: 1` → 400 "At least one product is required.". So a walk-in sale with `null` could never post.
-
-**Frontend (done, session 7):** the POS and the invoice form require a customer, say why ("Choose a customer"),
-move focus to the picker and send nothing. The guides tell shops to register one "Walk-in" customer for counter
-sales. Tests: `invoice-totals.wiring.spec.ts` (3).
-
-**Optional for the API owner:** return a field-level error (for example `customerId is required`) instead of
-"The request field is required.", and, if wanted, a flagged walk-in customer record the UI could preselect.
+`POST /p/SalesEntry` with `customerId: null` → 400 `VALIDATION_ERROR` "The request field is required." (session 7,
+with no lines so nothing could save). Docs §1170 make `customerId` required. The POS and invoice form now require a
+customer and tell shops to register one "Walk-in" customer. Optional for the API: a field-level error message.
 
 ---
 
-## Related questions (not in this hand-over set)
+## Related notes
 
-- **B11 `postBy` from the request body.** Answered by the docs (§19, 30-11-2026 set): the server stamps
-  `postBy` from the token and ignores the body value. Not write-tested; worth one check by the API owner.
-- **B3** `SalesEntry/Search` returns only the caller's own invoices for non-admins (part of B10);
-  reports and the dashboard stay company-wide, so the list and the totals disagree for those users.
-- **B9** `/uploads/{file}` and `/p/uploads/{file}` return 404, so gallery images, employee photos and
-  documents cannot be shown.
+- **B11 `postBy`:** docs §19 say the server stamps it from the token and ignores the body. Not write-tested.
+- **B3:** `SalesEntry/Search` own-invoices scoping for non-admins is part of B10.
+- **B5:** a non-admin token carries `Permission_*` claims for every top-level menu, granted or not; `userMenu`
+  carries `rootaccess` the same way. The frontend reads only the granted `view/create/edit/delete` keys.
+- **Writes are enforced correctly:** no token → 401; a missing grant → 403 "Forbidden. Required permission
+  '{action}' on menu '{menu}'."; a guest token cannot write (session 7, bodies that could not save).

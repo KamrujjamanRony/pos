@@ -24,7 +24,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 
 | # | Severity | Issue | Status |
 |---|---|---|---|
-| F5 | Low | Image addresses use the bare stored file name; the docs say `{apiBaseUrl}/uploads/{file}`. | Blocked by B9 (P2.1). |
+| F5 | Low | Image addresses use the bare stored file name; the docs say `{apiBaseUrl}/uploads/{file}` without saying whether the base includes `/p`. | Blocked by B9 (P2.1): not guessed. |
 | F6 | Low | A sales/purchase return recorded without an invoice (possible through the API only) can't be edited in the UI; the user gets a clear message to delete and re-record it. | Accepted. |
 | F8 | Medium | `npm audit` (2026-12-01): `@angular/router` 22.1.x has 3 high advisories (GHSA-ff3f-86qr-9cv3, GHSA-62vg-58rm-qff7, GHSA-57xq-rjx2-v5xh). All are **SSR-only**; this app is client-rendered, so they can't be exploited here. Also `zod` <4.6.6 via `@angular/cli` (build tooling, not shipped). | Upgrade Angular to ≥ 22.2.1 (`ng update @angular/core @angular/cli`). Needs the user's OK (dependency change + network install). |
 | F9 | Low | The top bar called every user without a role in the token "Administrator". | **Fixed** (session 3): "Super admin" from the `IsSuperAdmin` claim, else "User". Label only; access comes from `userMenu`. |
@@ -32,7 +32,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 | F16 | Low | **Cancel** (or the sidebar) on the new-invoice/new-purchase form discarded entered lines without asking. | **Fixed** (`confirmLeave`, `ca13e16`). Edit forms keep the saved original. |
 | F17 | Info | The POS receipt shows received = payable; the cash actually handed over and the change are shown only before completing (the API does not store them). | Accepted; reprints could not show them anyway. |
 | F23 | Low | Account menu showed **Workspace settings** / **Users & access** to users without access (the guard sent them back), and non-admins could not reach **Sign out of all devices**. | **Fixed** (session 7, P7.7). |
-| F22 | Low | At exactly 1280 px with the sidebar open, the new/edit invoice and purchase line tables scroll sideways by about 50 px (the remove button sits just out of view). All values are readable; collapsing the sidebar or a wider screen shows everything. | Accepted for now; fixing it means narrowing the item column or cell padding. |
+| F22 | Low | Invoice/purchase line tables scrolled ~50 px sideways at exactly 1280 px with the sidebar open. | **Fixed** (session 7, P7.9): 0 px. |
 | F7 | Info | Courier-board `edit` gating not observed with real cards (the restricted test user sees no invoices because of B3). | Same `can` mechanism as elsewhere. |
 
 ## Resolved

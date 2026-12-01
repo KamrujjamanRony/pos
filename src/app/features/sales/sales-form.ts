@@ -43,7 +43,7 @@ let lineSeed = 0;
 const nextKey = () => `line-${lineSeed++}`;
 const toId = (value: Key) => (value === null || value === '' ? null : Number(value));
 
-const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase';
+const TH = 'px-2 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppercase';
 
 @Component({
   selector: 'app-sales-form',
@@ -144,20 +144,20 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                 <table class="w-full text-left text-sm">
                   <thead>
                     <tr class="border-b border-line bg-surface-2/40">
-                      <th [class]="th + ' w-16'">Item No.</th>
+                      <th [class]="th + ' w-10'"><span aria-hidden="true">No.</span><span class="sr-only">Line number</span></th>
                       <th [class]="th">Item</th>
                       <th [class]="th + ' w-32 text-right'">Rate</th>
                       <th [class]="th + ' w-24 text-right'">Qty</th>
                       <th [class]="th + ' w-36'">Serial</th>
                       <th [class]="th + ' w-28 text-right'">Amount</th>
-                      <th class="w-10 px-3 py-2.5"><span class="sr-only">Remove</span></th>
+                      <th class="w-9 px-1 py-2.5"><span class="sr-only">Remove</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (line of lines(); track line.key; let i = $index) {
                       <tr class="stagger border-b border-line/70 last:border-0" [style.--i]="i">
-                        <td class="num px-3 py-2 text-faint">{{ i + 1 }}</td>
-                        <td class="min-w-48 px-3 py-2">
+                        <td class="num px-2 py-2 text-faint">{{ i + 1 }}</td>
+                        <td class="min-w-44 px-2 py-2">
                           <ui-combobox
                             [options]="state().items"
                             [labelOf]="itemLabel"
@@ -171,7 +171,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                             (selected)="patch(line.key, { itemId: $event.id, itemName: $event.name, salesPrice: priceOf($event), manualPrice: false })"
                           />
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-2 py-2">
                           <ui-number-input
                             inputClass="ctl ctl-sm text-right"
                             [value]="line.salesPrice"
@@ -184,7 +184,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                             </span>
                           }
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-2 py-2">
                           <ui-number-input
                             [integer]="true"
                             inputClass="ctl ctl-sm text-right"
@@ -193,7 +193,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                             (valueChange)="patch(line.key, { quantity: clamp($event, 0, 99999) })"
                           />
                         </td>
-                        <td class="px-3 py-2">
+                        <td class="px-2 py-2">
                           <input
                             type="text"
                             class="ctl ctl-sm"
@@ -203,8 +203,8 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                             (input)="patch(line.key, { serialNo: $any($event.target).value })"
                           />
                         </td>
-                        <td class="num px-3 py-2 text-right font-medium text-ink">{{ money(line.salesPrice * line.quantity) }}</td>
-                        <td class="px-3 py-2 text-right">
+                        <td class="num px-2 py-2 text-right font-medium text-ink">{{ money(line.salesPrice * line.quantity) }}</td>
+                        <td class="px-1 py-2 text-right">
                           <button
                             type="button"
                             class="grid size-7 place-items-center rounded-lg text-faint transition hover:bg-neg-soft hover:text-neg"

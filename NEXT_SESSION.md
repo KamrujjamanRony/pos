@@ -1,6 +1,6 @@
 # Next session checkpoint
 
-Updated: 2026-12-01, end of session 7 (API coverage audit + B12 fix).
+Updated: 2026-12-01, end of session 7 (final evidence-based audit).
 
 ## State
 
@@ -14,6 +14,8 @@ Updated: 2026-12-01, end of session 7 (API coverage audit + B12 fix).
   `.claude/dev-test-users.local.json` (git-ignored; scripts read it, never print it). Role E2E done (P7.6); cashier
   blocked from selling by B10. Account-menu fix P7.7.
   B12 confirmed and fixed (customer required in the POS and invoice form). Backend re-probed: B1, B2, B4, B10 open.
+- **Final audit (P7.8):** every matrix row has a status and a page or reason; no safe, unblocked frontend task
+  left. F22 fixed (P7.9). Handover rewritten per blocker with acceptance criteria. B1, B2, B4, B9, B10 open.
 - **Tests:** `npx ng test --watch=false` → **125/125** (19 files). **Build:** `npx ng build` OK, initial
   345.09 kB raw / **91.31 kB** transferred, no warnings.
 - **Session 6 verified (admin, dev API, read-only):** sign-in re-scan (on `127.0.0.1:4400`, own storage
@@ -23,7 +25,7 @@ Updated: 2026-12-01, end of session 7 (API coverage audit + B12 fix).
   error, page-name and POS add-to-cart announcements, loading bar `aria-hidden`, editor Rate box width,
   "1 line"/"1 unit". Guides: step 4.2. Backend hand-over consolidated (B1, B2, B10, B4, B12).
 - **Screenshot cleanup (`319549c` + docs):** all 13 retaken with "Demo Admin" and `api.example.com` (display
-  only, see `docs/screenshots/README.md`); content-area sideways scroll fixed in 4 places. Open: F22.
+  only, see `docs/screenshots/README.md`); content-area sideways scroll fixed in 4 places. F22 fixed in session 7.
 
 ## Test data kept in the dev database (user's decision, 2026-12-01: keep them)
 
@@ -40,7 +42,6 @@ customer from **Customer registration**.
 2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, re-probed in session 7): B1, B2, B10, B4, B9. B12 needs
    no API change (optional clearer error); B11 is answered by the docs.
 3. Manual: a person listening with NVDA/JAWS (P5.1; exposure already verified, no reader installed here).
-   Optional: F22 (invoice/purchase line table scrolls ~50 px at exactly 1280 px with the sidebar open).
 
 ## Important files
 
