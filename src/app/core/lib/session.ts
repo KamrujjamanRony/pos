@@ -71,4 +71,5 @@ export function hasSuperAdminClaim(stored: StoredSession | null = session.get())
   return String(tokenClaims(stored?.tokens.token).IsSuperAdmin ?? "").toLowerCase() === "true";
 }
 
-export const currentUserName = () => session.get()?.user.userName ?? "Aman";
+/** The `postBy` value: the signed-in user. Never a real person's name as a fallback. */
+export const currentUserName = () => session.get()?.user.userName ?? "";

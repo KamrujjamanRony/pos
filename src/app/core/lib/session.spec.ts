@@ -26,3 +26,11 @@ describe('withCurrentRoleLabel (F9 for sessions saved before the fix)', () => {
     expect(withCurrentRoleLabel(null)).toBeNull();
   });
 });
+
+describe('currentUserName', () => {
+  it('is empty without a session, never a real user name', async () => {
+    const { currentUserName, session } = await import('./session');
+    session.set(null);
+    expect(currentUserName()).toBe('');
+  });
+});
