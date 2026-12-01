@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P4.5 Request and bundle review (session 3)
+Measured with `performance.getEntriesByType('resource')` in the dev preview (see TASK_BACKLOG P4.5 for the numbers).
+No duplicate calls found; nothing changed.
+
 ## 2026-12-01 · P4.2b Token renewal tests (session 3)
 New `core/lib/token-refresh.spec.ts` (9 tests, mocked `fetch`, real `api` transport and session storage). All pass first
 time against the existing `token-refresh.ts`/`api.ts`; no code change needed. 95/95.
