@@ -46,7 +46,7 @@ API (B1, B2, B10), plus the user approvals listed below.
 
 | Action | Why it is needed | Exact request |
 |---|---|---|
-| Delete the test data | Test sale BLI26120001 (ALT × 2, ৳5,760, Chattogram) and customer "QA TEST CUSTOMER (session 5)" remain in the dev DB | "Delete BLI26120001 and the QA TEST customer" (dev API only; deleting the sale returns 2 ALT to Chattogram stock) |
+| Test data | Sale BLI26120001 and customer "QA TEST CUSTOMER (session 5)" are **kept** in the dev DB (user's decision). They are dev-only and never reach production. | none |
 | Create test users (P4.4) | Read-only and cashier accounts to verify permissions with real data | "Create users `qa-readonly` and `qa-cashier` on the dev API" with the menu grants listed in `NEXT_SESSION.md` |
 | Angular patch update (F8) | Security advisories | "Run the F8 update" |
 | Push session-5 commits | You said not to push; listed for completeness | none unless you ask |

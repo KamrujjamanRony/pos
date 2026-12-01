@@ -15,7 +15,7 @@ Updated: 2026-12-01, end of session 5 (pass 2, admin signed in by the user).
 - **Fixed this session:** POS branch (was always the first listed), −0.00 change, discard-draft guard, B10 POS
   message, role label, returnUrl, `postBy` fallback, 13 accessibility issues. Details: `IMPLEMENTATION_LOG.md`.
 
-## Test data left in the dev database (do not delete without the user's OK)
+## Test data kept in the dev database (user's decision, 2026-12-01: keep them)
 
 - Sale **BLI26120001**: QA TEST CUSTOMER (session 5), ALT Reagent Kit × 2, ৳5,760, Chattogram Branch, cash.
 - Customer **QA TEST CUSTOMER (session 5)** (id 3, contact 01000000000).
@@ -24,7 +24,7 @@ customer from **Customer registration**.
 
 ## What is left (needs someone else)
 
-1. **User:** OK to delete the test data above (backlog P5.7); approvals for F8 (Angular 22.3 update, plan in
+1. **User:** approvals for F8 (Angular 22.3 update, plan in
    `RELEASE_READINESS.md`), P4.4 test users, D6 deployment.
 2. **Backend owner** (`docs/BACKEND-HANDOVER.md`): B1, B2, B10, B11, B12 (walk-in `customerId: null`?), B4
    (also in Daily sales "due"), B3, B9.
@@ -63,7 +63,6 @@ curl.exe -s http://localhost:1005/p/T
 Continue the BioPro POS frontend in D:\projects\.production\pos-biopro. Read CLAUDE.md, then
 PROJECT_STATUS.md, TASK_BACKLOG.md, NEXT_SESSION.md, KNOWN_ISSUES.md, RELEASE_READINESS.md. Check git
 state against NEXT_SESSION.md. Local commits are fine; do not push or deploy. All frontend work that does
-not need approval is done. Pick up whichever I enable: (a) delete the session-5 test sale and customer on
-the dev API; (b) run the F8 Angular update per RELEASE_READINESS.md; (c) the API owner answered or fixed
+not need approval is done. Pick up whichever I enable: (a) run the F8 Angular update per RELEASE_READINESS.md; (b) the API owner answered or fixed
 items in docs/BACKEND-HANDOVER.md: re-test them. Update the checkpoint files when done.
 ```

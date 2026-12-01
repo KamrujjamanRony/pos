@@ -40,8 +40,8 @@ Test customer created for it: **QA TEST CUSTOMER (session 5)** (id 3, contact 01
 | Exact payment | change 0.00 | "−0.00" | **Bug, fixed**; browser-checked |
 | Walk-in sale (`customerId: null`) | docs say required | not tested: a rejected-write probe was blocked by the session's permission rules | Open question B12 |
 
-The test sale **BLI26120001** and the test customer are still in the dev database. They were not deleted:
-deletion needs the user's explicit OK.
+The test sale **BLI26120001** and the test customer are still in the dev database. The user chose to keep
+them (2026-12-01).
 
 ## Admin screens (Browser)
 

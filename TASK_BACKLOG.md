@@ -55,7 +55,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] D4 screenshots: 13 in `docs/screenshots/` (index README), linked from both guides with the worked POS example.
 - [x] P5.5 (P3) New invoice / new purchase: leaving with unposted lines asks "Discard this draft?" (`confirmLeave`, test); "1 items" wording. `ca13e16`.
 - [B] P5.6 Walk-in sales: docs require `customerId`; UI sends `null` (B12). Needs the API owner's answer.
-- [ ] P5.7 Delete test sale BLI26120001 and the QA TEST customer from the dev DB: **waiting for the user's OK**.
+- [x] P5.7 Test sale BLI26120001 and the QA TEST customer: **kept in the dev DB on the user's decision (2026-12-01)**. Do not delete unless asked.
 - [ ] P5.1 (P3) Screen-reader (NVDA) pass and 200 % zoom sweep: not done; manual tools.
 
 ## Final: documentation and release readiness

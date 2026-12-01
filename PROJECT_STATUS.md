@@ -16,5 +16,5 @@ Updated: 2026-12-01 (end of session 5).
 | Git | `main`. Pushed through `cee828f` (session 4, approved). Session-5 commits are **local only**. |
 | Production readiness | **Frontend: ready for a test deployment. Real data: no.** API blockers B1, B2, B10. See `RELEASE_READINESS.md`. |
 
-Remaining work needs the user or the API owner: OK to delete the test sale/customer (P5.7), approvals (F8
+Remaining work needs the user or the API owner: approvals (F8
 update, P4.4 test users, D6 deploy), backend answers/fixes (B1, B2, B10, B11, B12, B3, B4, B9).
