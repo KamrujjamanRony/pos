@@ -146,3 +146,4 @@ printers; invoices and vouchers print on A4.
 | The amount received is more than the net total | Invoice form only: enter the amount actually received. |
 | Your session has expired | Sign in again. |
 | No sales invoice has this number | The number typed in Ctrl+K doesn't exist. |
+| No items to sell (POS) | The catalogue came back empty. For accounts without super-admin rights the server currently shows only items that account registered (a known server issue, B10), so a cashier may see an empty catalogue and customer list. Ask the administrator; this needs a server fix, not a different setting in the app. |

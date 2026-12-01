@@ -40,6 +40,18 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [B] P4.4 Read-only and cashier test users on the dev API. Blocked: needs the user's OK to create accounts.
 - [x] P4.5 Bundle and request review (dev API, devtest01): no duplicate requests. Cold loads: POS 18 (one per lookup list), invoice list 2, dashboard 26 (its two `Report/DailySales` calls are this period and the previous one, by design). In-app moves: dashboard → POS 0 requests (lookup cache), invoice form 0; dashboard reports refetch on return and lookup lists revalidate after 30 s (`STALE_MS`), both by design. Build: initial 343 kB raw / 90.9 kB transferred; 67 lazy chunks, largest pos-terminal 8.5 kB transferred. No change needed.
 
+## P5: session 5 (2026-12-01): investigation, audits, fixes
+- [x] B10 investigated on the dev API (counts only, no secrets): non-admin tokens get only rows they posted from every table with `postBy`; explicit filters overridden; anonymous sees all. Classified: undocumented server row-level rule (not a frontend, menu or branch issue). Handover: `docs/BACKEND-HANDOVER.md`. Stays open until the API changes and a non-admin sees the catalogue.
+- [x] POS "No items to sell" empty state (was "Nothing matches that search"), with the B10 explanation for non-admins. `pos-terminal.empty.spec.ts`; browser-checked.
+- [x] F12 role label: sessions saved before F9 relabelled on restore (`withCurrentRoleLabel`, `session.spec.ts`); browser: devtest01 now "User".
+- [x] S7 sign-in `returnUrl` refuses `//host` and `/\host` (`safeReturnUrl`, `login.spec.ts`).
+- [x] S8 `postBy` no longer falls back to a real user name.
+- [x] axe-core 4.14.1 added (dev only) + `npm run a11y:stage`; 0 violations on reachable screens, light and dark. Fixed: label-in-name (logo link, account button), combobox clear target 24 px, Ctrl+K selected-row contrast, Ctrl+K focus return (`layout-state.spec.ts`).
+- [x] `SECURITY_AUDIT.md`, `ACCESSIBILITY_AUDIT.md`, `PERFORMANCE_AUDIT.md`, `FINAL_QA_REPORT.md`, `RELEASE_READINESS.md` (incl. F8 upgrade plan), `docs/BACKEND-HANDOVER.md`; HSTS step in `docs/DEPLOYMENT.md`; guides EN/BN gained the "No items to sell" row.
+- [B] P4.3 live POS sale in the browser: blocked (devtest01 sees no items, B10; an admin sign-in needs the user).
+- [B] axe scan of screens devtest01 cannot open (purchases, finance, cash, loans, reports, people, admin): needs an admin sign-in.
+- [ ] P5.1 (P3) Screen-reader (NVDA) pass and 200 % zoom sweep: not done; manual tools.
+
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
 - [x] D2 Admin and cashier workflows (sections 4 and 11 of both guides)

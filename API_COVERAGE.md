@@ -16,15 +16,15 @@ Verified: **E2E** = run through the UI against the dev API · **API** = run with
 | ImageGallery | POST, GET, GET `/{id}`, POST Search, PUT, DELETE | `/admin/gallery` | `api.post/put` multipart, `posApi.gallery` | Image Gallery | ⚠️ | API (POST, DELETE) | 🚫 images 404 (KNOWN_ISSUES B9) |
 | Health `GET /T` | GET | Settings → Connection; banner under the top bar when down (P2.3b) | `posApi.health`, `checkConnection` | none (anonymous) | ✅ | E2E (forced failure in page) | Checked only after a failure |
 | ContactMail | POST | `/admin/settings` | `posApi.contactMail` | none | ✅ | not sent (no mail server) | |
-| Test | GET `/p/T`, GET `/p`, PUT/DELETE echo | none | none | none | ❌ health indicator (backlog P2.3) | curl | |
+| Test | GET `/p/T`, GET `/p`, PUT/DELETE echo | none | none | none | — (used by the health check above) | curl | |
 | Branch, CourierName, Department | CRUD | `/admin/branches`, `/admin/couriers`, `/people/departments` | `posApi.branches/couriers/departments` | Branch / Courier Name / Department | ✅ | API create, E2E read-only check | |
 | Category, Unit, Origin, Brand | CRUD | lookup manager on `/catalogue/items` | `posApi.categories/units/origins/brands` | same names | ✅ | API create | |
 | Area, Referred | CRUD | lookup manager on `/customers/list` | `posApi.areas/referrals` | Area / Referred | ✅ | API create | |
-| ItemRegistration | CRUD | `/catalogue/items` | `posApi.items` | Item Registration | ✅ | API create, Load | |
+| ItemRegistration | CRUD | `/catalogue/items` | `posApi.items` | Item Registration | ✅ | API create, Load | Non-admin tokens get only their own rows (B10) |
 | ItemOpening | CRUD | `/inventory/openings` | `posApi.itemOpenings` | Item Opening | ✅ | API create | |
-| CustomerRegistration | CRUD | `/customers/list` | `posApi.customers` | Customer Registration | ✅ | API create | |
+| CustomerRegistration | CRUD | `/customers/list` | `posApi.customers` | Customer Registration | ✅ | API create | Non-admin tokens get only their own rows (B10) |
 | CustomerOpening | CRUD | `/customers/openings` | `posApi.customerOpenings` | Customer Opening | ✅ | API create | |
-| CustomerItemPrice | POST, POST SaveAll, POST Search, PATCH, DELETE | `/customers/prices`; applied in POS and invoices | `posApi.customerItemPrices`, `saveCustomerPrices`, `updateCustomerPrices` | Customer Item Price | ⚠️ SaveAll unused (P2.2) | E2E agreed rate in POS | |
+| CustomerItemPrice | POST, POST SaveAll, POST Search, PATCH, DELETE | `/customers/prices`; applied in POS and invoices | `posApi.customerItemPrices`, `saveCustomerPrices`, `updateCustomerPrices` | Customer Item Price | ✅ (SaveAll for new lists, P2.2) | E2E SaveAll + PATCH 200, agreed rate in POS | Non-admins see only their own rows (B10) |
 | SupplierRegistration | CRUD | `/suppliers` | `posApi.suppliers` | Supplier Registration | ✅ | API create | |
 | CashInHand, CashAtBank | CRUD (+GET `/{id}` —) | `/cash/in-hand`, `/cash/at-bank` | `posApi.cashAccounts/bankAccounts` | Cash In Hand / Cash At Bank | ✅ | API create | |
 | CashBook | POST Balance, Ledger | `/cash/book`, dashboard | `posApi.cashBalance/cashLedger` | Cash And Bank | ✅ | E2E totals matched | |

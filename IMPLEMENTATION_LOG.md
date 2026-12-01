@@ -2,6 +2,24 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 5 (branch `main`, local commits only)
+- **B10 investigated** (`docs/BACKEND-HANDOVER.md`): HTTP probe, counts only. Non-admin tokens get only rows
+  with their own `postBy` from items, customers, suppliers, openings, customer prices and sales; explicit
+  filters are overridden; anonymous calls see all; tables without `postBy` are unaffected. Backend issue; open.
+- `features/pos/pos-terminal.ts`: "No items to sell" empty state (non-admin wording explains B10). Test
+  `pos-terminal.empty.spec.ts`. Browser: shown for devtest01.
+- `core/lib/session.ts`: `withCurrentRoleLabel` relabels pre-F9 "Administrator" sessions; `currentUserName`
+  no longer falls back to a real name. Tests `session.spec.ts`. Browser: top bar shows "User".
+- `features/auth/login.ts`: `safeReturnUrl` refuses `//host` and `/\host`. Test `login.spec.ts`.
+- Accessibility: `axe-core` dev dependency + `a11y:stage` script; label-in-name fixes in `layout/sidebar.ts`
+  and `layout/topbar.ts`; `ui/combobox.ts` clear button 24 px; `layout/command-palette.ts` selected-row
+  contrast; `layout/layout-state.ts` `openPalette`/`closePalette` return focus (test `layout-state.spec.ts`).
+  axe: 0 violations on the reachable screens, light and dark.
+- Docs: `SECURITY_AUDIT.md`, `ACCESSIBILITY_AUDIT.md`, `PERFORMANCE_AUDIT.md`, `FINAL_QA_REPORT.md`,
+  `RELEASE_READINESS.md`, `docs/BACKEND-HANDOVER.md`; HSTS step and checklist in `docs/DEPLOYMENT.md`;
+  guides EN/BN; KNOWN_ISSUES B10/B11; stale API_COVERAGE rows fixed.
+- Verified: tests 111/111, build OK (91.16 kB), browser under CSP with no console errors.
+
 ## 2026-12-01 · Repository metadata
 Added the GitHub repository URL to `package.json`. Verified the existing `origin` remote already points to the same URL.
 Fast-forwarded `main` to include `p1-completion` and pushed it to GitHub (`cee828f`).

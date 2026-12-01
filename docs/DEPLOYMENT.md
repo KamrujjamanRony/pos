@@ -33,6 +33,9 @@ environment-specific is compiled in. The API target lives in `public/web.config`
      `HTTP_HOST` matches that API host.
    - Security headers present: `Content-Security-Policy`, `Permissions-Policy`, `X-Frame-Options`,
      `X-Content-Type-Options`, `Referrer-Policy`.
+   - Once the site answers only over HTTPS, add
+     `<add name="Strict-Transport-Security" value="max-age=31536000" />` to `customHeaders` (not on an
+     HTTP-only test site: browsers would then refuse it).
 3. Recycle the app pool (not strictly needed for static files) and hard-refresh a browser.
 
 ## 4. Smoke test after deploying
@@ -55,7 +58,7 @@ app holds no server state of its own.
 
 | # | Item | State |
 |---|---|---|
-| 1 | Unit tests pass (`npx ng test --watch=false`) | ✅ 60/60 (2026-12-01) |
+| 1 | Unit tests pass (`npx ng test --watch=false`) | ✅ 109/109 (2026-12-01, session 5) |
 | 2 | Production build passes | ✅ |
 | 3 | All 46 screens load without API or console errors (dev API) | ✅ |
 | 4 | CSP passes on all screens (`serve-prod.mjs` sweep) | ✅ |
@@ -64,7 +67,10 @@ app holds no server state of its own.
 | 7 | **API: real JWT issuer/audience** (B2) | ❌ **Blocker**: backend config |
 | 8 | API serves uploaded files (B9), so employee photos and gallery images work | ❌ backend; then frontend P2.1 |
 | 9 | Angular ≥ 22.2.1 (npm audit, SSR-only advisories) | ⚠️ recommended, needs approval |
-| 10 | Branches pushed to GitHub (`biopro`, `p0-security`, `p1-completion`) | ⏸ waiting for approval |
+| 10 | Code on GitHub | `main` pushed through `cee828f` (session 4, approved). Session-5 commits are local only (no push wanted). |
+| 10a | **API: non-admin users see the catalogue and customers** (B10) | ❌ backend: cashiers without admin rights get an empty POS |
+| 10b | axe-core scan (`npm run a11y:stage`, see `ACCESSIBILITY_AUDIT.md`) | ✅ 0 violations on reachable screens, light + dark |
+| 10c | HTTPS-only, then HSTS header (step 3.2) | to do at go-live |
 | 11 | User guides EN/BN, this deployment guide | ✅ |
 | 12 | Print letterhead set in **Settings** on each workstation (stored per browser) | to do at go-live |
 

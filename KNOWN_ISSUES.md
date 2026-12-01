@@ -1,7 +1,7 @@
 # Known issues
 
 Backend/API limitations (B) need the API owner; frontend items (F) are ours. Full background:
-`docs/AUDIT-2026-12-01.md`.
+`docs/AUDIT-2026-12-01.md`, `SECURITY_AUDIT.md`, `docs/BACKEND-HANDOVER.md`.
 
 ## Backend / API (not fixable in the frontend)
 
@@ -15,7 +15,8 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 | B6 | Low | No pagination or server-side sorting on any `Search`. | Client-side sort and paging. |
 | B7 | Low | Postman and docs disagree in small ways (baseUrl port, `Menu/Search ?Search=`, User get-by-id is POST, ContactMail auth). | Follows the docs and the live dev API. |
 | B8 | Low | Returns aren't set against specific invoices: outstanding ignores them, ledger includes them. | Documented. |
-| B10 | High | `ItemRegistration/Search` and `CustomerRegistration/Search` return **no rows** for a non-admin token (devtest01, 2026-12-01) but all rows anonymously; `Stock/Search` is unaffected. A non-admin cashier therefore sees an empty POS catalogue and customer list. | None possible; same family as B3. Needs the API owner. |
+| B10 | High | Non-admin tokens get **only rows they posted** (`postBy` = their user name) from every table with a `postBy` column: items, customers, suppliers, item/customer openings, customer prices, sales (B3). Explicit `postBy`/`id` filters are overridden. Anonymous calls get every row. Tables without `postBy` (stock, branches, lookups) are unaffected. Evidence: session-5 probe, `docs/BACKEND-HANDOVER.md`. | POS shows "No items to sell" with an explanation for non-admins (instead of "Nothing matches that search"). Needs the API owner. |
+| B11 | Medium | Write bodies carry `postBy` from the client (per the docs). If the server stores it as sent, a user can post as someone else and, with B10, decide who sees the record. Not tested (needs a write the test user may not make). | Frontend sends the signed-in user name; no real-name fallback (S8). Question in `docs/BACKEND-HANDOVER.md`. |
 | B9 | Medium | Uploaded files (gallery, employee photo, NID, documents) are not served: `/uploads/…`, `/p/uploads/…` all 404. | Image links can't be built or verified (backlog P2.1, blocked). |
 
 ## Frontend
@@ -32,3 +33,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 
 - F1 Super Admin shortcut, F2 POS open to view-only users, F3 no CSP, F4 courier moves ungated: fixed in P0 (`682b1e5`).
 - Six document types had no edit screen: fixed in P1.
+- Session 5: F10 sign-in `returnUrl` accepted `//host` (fixed, `safeReturnUrl`); F11 `postBy` fell back to
+  a real user name with no session (fixed); F12 sessions saved before F9 kept the "Administrator" label
+  (fixed on restore); F13 accessibility: label-in-name on the logo link and account button, 20 px
+  combobox clear button, Ctrl+K contrast and focus return (fixed, `ACCESSIBILITY_AUDIT.md`).

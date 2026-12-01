@@ -61,7 +61,8 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 Work resumes from tracked files at the repo root. At the start of a session read, in order:
 `PROJECT_STATUS.md`, `TASK_BACKLOG.md`, `NEXT_SESSION.md`, `KNOWN_ISSUES.md`, `API_COVERAGE.md`,
-`IMPLEMENTATION_LOG.md`. Then check `git status`, the branch and the recent commits, and continue from the
+`IMPLEMENTATION_LOG.md`; for release work also `RELEASE_READINESS.md`, `SECURITY_AUDIT.md`,
+`ACCESSIBILITY_AUDIT.md`, `PERFORMANCE_AUDIT.md`, `FINAL_QA_REPORT.md`, `docs/BACKEND-HANDOVER.md`. Then check `git status`, the branch and the recent commits, and continue from the
 first incomplete task in `TASK_BACKLOG.md`. Update these files (and `NEXT_SESSION.md` especially)
 after every milestone and before ending a session.
 
@@ -69,3 +70,6 @@ after every milestone and before ending a session.
   are the source of truth. Never invent endpoints, fields or rules.
 - Dev API: `http://localhost:1005/p` (proxied as `/api` by `ng serve`). Test data lives only there.
 - Never push, deploy, create accounts, or touch real/production data without the user's explicit OK.
+  Local commits of tested milestones are fine; the user does not want pushes (session 5).
+- Accessibility scan: `npx ng build`, `npm run a11y:stage`, `node scripts/serve-prod.mjs 4400`, then load
+  `/__axe.min.js` in the page and run axe after entrance animations finish (~2.5 s).
