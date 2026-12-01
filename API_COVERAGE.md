@@ -14,6 +14,7 @@ Verified: **E2E** = run through the UI against the dev API · **API** = run with
 | Menu | POST, GET `/{id}`, POST Search, PUT, DELETE, GET GenerateTreeData | `/admin/menus`, `/admin/users` | `posApi.menus`, `menuTree` | Menu | ✅ (GET `/{id}` —) | Load | |
 | User | POST, POST `/{id}`, POST Search, PUT, DELETE | `/admin/users` | `posApi.users` | User | ✅ (POST `/{id}` —, tree used) | API (PUT) | |
 | ImageGallery | POST, GET, GET `/{id}`, POST Search, PUT, DELETE | `/admin/gallery` | `api.post/put` multipart, `posApi.gallery` | Image Gallery | ⚠️ | API (POST, DELETE) | 🚫 images 404 (KNOWN_ISSUES B9) |
+| Health `GET /T` | GET | Settings → Connection; banner under the top bar when down (P2.3b) | `posApi.health`, `checkConnection` | none (anonymous) | ✅ | E2E (forced failure in page) | Checked only after a failure |
 | ContactMail | POST | `/admin/settings` | `posApi.contactMail` | none | ✅ | not sent (no mail server) | |
 | Test | GET `/p/T`, GET `/p`, PUT/DELETE echo | none | none | none | ❌ health indicator (backlog P2.3) | curl | |
 | Branch, CourierName, Department | CRUD | `/admin/branches`, `/admin/couriers`, `/people/departments` | `posApi.branches/couriers/departments` | Branch / Courier Name / Department | ✅ | API create, E2E read-only check | |

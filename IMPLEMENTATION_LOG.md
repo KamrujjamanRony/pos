@@ -2,6 +2,11 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P2.3b API-down warning (session 3)
+`api.ts` reports every response status to `connection.ts` (`noteResponse`), which probes `GET /T` with plain `fetch` (no
+recursion through the transport) after a failure, throttled to one check per 5 s while OK and 30 s while down. New
+`layout/connection-banner.ts` in the shell under the top bar. 101/101; build OK.
+
 ## 2026-12-01 · P3.4 Accessibility pass (session 3)
 In-page checker (kept out of the repo) covering labels, names, ids, alt, tabindex, WCAG text contrast with oklch/gradients/
 opacity, landmarks and h1. Changes: `styles.css` adds `--c-fill-brand/accent/pos/neg` (white text ≥5:1 in both themes) and

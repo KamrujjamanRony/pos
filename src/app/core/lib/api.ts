@@ -5,6 +5,7 @@ import { mayRequest } from "./permissions";
 import { currentToken, session } from "./session";
 import { createStore } from "./store";
 import { toast } from "./toast";
+import { noteResponse } from "./connection";
 import { expiresSoon, expireSession, renewSession } from "./token-refresh";
 
 type ParamValue = string | number | boolean | null | undefined;
@@ -200,8 +201,10 @@ async function send<T>(method: string, path: string, options: RequestOptions, is
               : JSON.stringify(options.body),
       });
     } catch {
+      noteResponse(0);
       throw new ApiError(0, describe(0, null, route), null);
     }
+    noteResponse(response.status);
 
     const body = await readBody(response);
     if (!response.ok) {

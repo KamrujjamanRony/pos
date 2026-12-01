@@ -8,6 +8,7 @@ import { session, sessionRestored } from '@/lib/session';
 import { watch } from '@/lib/store';
 import { keepSessionAlive } from '@/lib/token-refresh';
 import { AppCommandPalette } from './command-palette';
+import { AppConnectionBanner } from './connection-banner';
 import { mobileNavOpen, restoreLayout } from './layout-state';
 import { currentPath } from './navigation';
 import { mayOpen } from './access-guard';
@@ -18,7 +19,7 @@ import { AppTopbar } from './topbar';
 /** Authenticated chrome: sidebar, topbar, progress bar and the routed page. */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, AppSidebar, AppTopbar, AppCommandPalette],
+  imports: [RouterOutlet, AppSidebar, AppTopbar, AppCommandPalette, AppConnectionBanner],
   template: `
     @if (!restored() || !signedIn()) {
       <div class="grid h-dvh place-items-center bg-bg" aria-busy="true">
@@ -71,6 +72,7 @@ import { AppTopbar } from './topbar';
 
         <div class="flex min-w-0 flex-1 flex-col">
           <app-topbar />
+          <app-connection-banner />
           <main #scroller id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
             @for (key of routeKey(); track key) {
               <div class="route-enter mx-auto w-full max-w-[1600px] p-4 sm:p-6">
