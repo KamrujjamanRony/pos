@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P4.2b Token renewal tests (session 3)
+New `core/lib/token-refresh.spec.ts` (9 tests, mocked `fetch`, real `api` transport and session storage). All pass first
+time against the existing `token-refresh.ts`/`api.ts`; no code change needed. 95/95.
+
 ## 2026-12-01 · P4.3 Shared invoice totals (session 3)
 `pos-terminal.ts` and `sales-form.ts` read every figure (gross, discount, net, due/change) from one
 `totals = computed(() => invoiceTotals(...))`; the inline sums are gone. The POS computes the tracking
