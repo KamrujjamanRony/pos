@@ -67,3 +67,43 @@ describe('invoiceTotals (the API rules for SalesEntry)', () => {
     expect(invoiceTotals([], 0, 'Tk', 0)).toMatchObject({ total: 0, netTotal: 0, totalDue: 0, problems: [] });
   });
 });
+
+describe('invoiceTotals edge cases', () => {
+  it('allows a flat discount equal to the total (net 0), refuses one cent more', () => {
+    expect(invoiceTotals([{ salesPrice: 99.99, quantity: 1 }], 99.99, 'Tk', 0)).toMatchObject({ netTotal: 0, totalDue: 0, problems: [] });
+    expect(invoiceTotals([{ salesPrice: 99.99, quantity: 1 }], 100, 'Tk', 0).problems).toEqual(['INVALID_DISCOUNT']);
+  });
+
+  it('does not drift on binary fractions (0.1 + 0.2)', () => {
+    const totals = invoiceTotals(
+      [
+        { salesPrice: 0.1, quantity: 1 },
+        { salesPrice: 0.2, quantity: 1 },
+      ],
+      0,
+      'Tk',
+      0.3,
+    );
+    expect(totals).toMatchObject({ total: 0.3, netTotal: 0.3, received: 0.3, totalDue: 0, problems: [] });
+  });
+
+  it('accepts exact payment on the invoice form and refuses a single extra cent', () => {
+    expect(invoiceTotals([{ salesPrice: 1250.5, quantity: 2 }], 10, 'Percent', 2250.9).problems).toEqual([]);
+    expect(invoiceTotals([{ salesPrice: 1250.5, quantity: 2 }], 10, 'Percent', 2250.91).problems).toEqual(['INVALID_PAYMENT']);
+  });
+
+  it('at the POS posts only the payable when more is tendered, even after a discount', () => {
+    const pos = invoiceTotals([{ salesPrice: 1250.5, quantity: 2 }], 10, 'Percent', 3000, true);
+    expect(pos).toMatchObject({ netTotal: 2250.9, received: 2250.9, change: 749.1, totalDue: 0, problems: [] });
+  });
+
+  it('still flags a bad discount at the POS, and posts nothing as received', () => {
+    const pos = invoiceTotals([{ salesPrice: 100, quantity: 1 }], 150, 'Tk', 100, true);
+    expect(pos.problems).toEqual(['INVALID_DISCOUNT']);
+    expect(pos.received).toBe(0);
+  });
+
+  it('rounds fractional quantities to 3 decimals before pricing', () => {
+    expect(invoiceTotals([{ salesPrice: 3, quantity: 0.3333 }], 0, 'Tk', 0).total).toBe(1); // 0.333 × 3 = 0.999 → 1.00
+  });
+});

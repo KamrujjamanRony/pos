@@ -1,6 +1,7 @@
 import { Component, ElementRef, computed, effect, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { customerPrices, priceFor } from '@/lib/customer-prices';
+import { describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
 import { amountInWords, clamp, currency, hueOf, initials, money, prettyDate, round2, today } from '@/lib/format';
 import { lookupStore, lookups } from '@/lib/lookups';
 import type { Customer, DiscountType, Employee, Item, NamedEntity, PaymentMode, SalesEntry } from '@/lib/models';
@@ -366,6 +367,9 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
                 </dd>
               </div>
             </dl>
+            @if (problem()) {
+              <p class="text-[12px] font-medium text-warn" role="alert">{{ problem() }}</p>
+            }
 
             <div>
               <label [class]="label" for="pos-received">Amount received</label>
@@ -516,17 +520,35 @@ export class PosTerminalPage {
       .filter((item) => (needle ? `${item.name} ${item.code} ${item.model} ${item.brandName ?? ''}`.toLowerCase().includes(needle) : true));
   });
 
-  protected readonly gross = computed(() =>
-    round2(this.lines().reduce((total, line) => total + line.salesPrice * line.quantity, 0)),
-  );
-  protected readonly discountValue = computed(() =>
-    this.discountType() === 'Percent' ? round2((this.gross() * this.discount()) / 100) : round2(this.discount()),
-  );
-  protected readonly net = computed(() => round2(Math.max(0, this.gross() - this.discountValue())));
+  /**
+   * The API's totals rules (`invoiceTotals`), with change: anything tendered over the
+   * payable is handed back and only the payable is posted as `receiveAmount`.
+   */
+  protected readonly totals = computed(() => {
+    const lines = this.lines();
+    const discount = this.discount();
+    const discountType = this.discountType();
+    // Keeps "received" tracking the payable while the cashier is still building the cart.
+    const tendered = this.receivedTracks()
+      ? Math.max(0, invoiceTotals(lines, discount, discountType, 0).netTotal)
+      : this.received();
+    return invoiceTotals(lines, discount, discountType, tendered, true);
+  });
+  protected readonly gross = computed(() => this.totals().total);
+  protected readonly discountValue = computed(() => this.totals().discountAmount);
+  protected readonly net = computed(() => Math.max(0, this.totals().netTotal));
   private readonly totalQuantity = computed(() => this.lines().reduce((total, line) => total + line.quantity, 0));
-  /** Keeps "received" tracking the payable while the cashier is still building the cart. */
   protected readonly shownReceived = computed(() => (this.receivedTracks() ? this.net() : this.received()));
-  protected readonly change = computed(() => round2(this.shownReceived() - this.net()));
+  /** Positive: change to hand back. Negative: what stays due on the invoice. */
+  protected readonly change = computed(() => {
+    const { change, totalDue } = this.totals();
+    return change > 0 ? change : -Math.max(0, totalDue);
+  });
+  /** What the API would refuse, said before the cashier presses Complete sale. */
+  protected readonly problem = computed(() => {
+    const [first] = this.totals().problems;
+    return first ? describeInvoiceProblem(first) : '';
+  });
   protected readonly linesLabel = computed(() => {
     const count = this.lines().length;
     return `${count} ${count === 1 ? 'line' : 'lines'} · ${this.totalQuantity()} units`;
@@ -806,6 +828,11 @@ export class PosTerminalPage {
   protected async checkout(): Promise<void> {
     const snapshot = this.lines();
     if (!snapshot.length) return;
+    const totals = this.totals();
+    if (totals.problems.length) {
+      toast.warn('Check the sale', describeInvoiceProblem(totals.problems[0]));
+      return;
+    }
     this.saving.set(true);
     // Kept for the receipt: `clear()` empties the cart the moment the sale posts.
     try {
@@ -820,7 +847,7 @@ export class PosTerminalPage {
         details: snapshot.map(({ itemId, salesPrice, quantity, serialNo }) => ({ itemId, salesPrice, quantity, serialNo })),
         discount: this.discount(),
         discountType: this.discountType(),
-        receiveAmount: Math.min(this.shownReceived(), this.net()),
+        receiveAmount: totals.received,
         paymentMode: this.paymentMode(),
         paymentAccountId: this.paymentAccountId(),
         remarks: 'Counter sale',

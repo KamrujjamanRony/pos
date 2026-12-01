@@ -2,6 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { customerPrices, priceFor } from '@/lib/customer-prices';
 import { amountInWords, clamp, currency, money, prettyDate, round2, today } from '@/lib/format';
+import { describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
 import { lookupStore, lookups } from '@/lib/lookups';
 import {
   COURIER_CONDITIONS,
@@ -280,6 +281,9 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                   </dd>
                 </div>
               </dl>
+              @if (problem()) {
+                <p class="text-[12px] font-medium text-warn" role="alert">{{ problem() }}</p>
+              }
 
               <div class="grid grid-cols-2 gap-3">
                 <ui-field label="Mode" for="sf-mode">
@@ -368,14 +372,19 @@ export class SalesFormPage {
   protected readonly accounts = computed(() =>
     this.paymentMode() === 'Cash' ? this.state().cashAccounts : this.state().bankAccounts,
   );
-  protected readonly gross = computed(() =>
-    round2(this.lines().reduce((total, line) => total + line.salesPrice * line.quantity, 0)),
+  /** The API's totals rules (`invoiceTotals`); on this form overpayment is an error, not change. */
+  protected readonly totals = computed(() =>
+    invoiceTotals(this.lines(), this.discount(), this.discountType(), this.receiveAmount()),
   );
-  protected readonly discountValue = computed(() =>
-    this.discountType() === 'Percent' ? round2((this.gross() * this.discount()) / 100) : round2(this.discount()),
-  );
-  protected readonly net = computed(() => round2(Math.max(0, this.gross() - this.discountValue())));
-  protected readonly due = computed(() => round2(this.net() - this.receiveAmount()));
+  protected readonly gross = computed(() => this.totals().total);
+  protected readonly discountValue = computed(() => this.totals().discountAmount);
+  protected readonly net = computed(() => Math.max(0, this.totals().netTotal));
+  protected readonly due = computed(() => this.totals().totalDue);
+  /** What the API would refuse, shown beside the totals before saving. */
+  protected readonly problem = computed(() => {
+    const [first] = this.totals().problems;
+    return first ? describeInvoiceProblem(first) : '';
+  });
   protected readonly dueHint = computed(() =>
     this.due() <= 0.5 ? 'Nothing left outstanding on this invoice.' : `${currency(this.due())} will be added to the customer ledger.`,
   );
@@ -520,6 +529,7 @@ export class SalesFormPage {
     const employee = state.employees.find((row) => row.id === toId(this.employeeId()));
     const number = this.documentNo() || 'DRAFT';
     const lines = this.lines();
+    const { lineTotals } = this.totals();
     const discountType = this.discountType();
     print.document({
       title: this.isEdit ? 'Sales invoice' : 'Proforma invoice',
@@ -544,12 +554,12 @@ export class SalesFormPage {
           { key: 'Rate', align: 'right' },
           { key: 'Amount', align: 'right' },
         ],
-        rows: lines.map((line) => ({
+        rows: lines.map((line, index) => ({
           Item: line.itemName,
           Serial: line.serialNo,
           Qty: line.quantity,
           Rate: line.salesPrice,
-          Amount: round2(line.salesPrice * line.quantity),
+          Amount: lineTotals[index],
         })),
         totals: { Qty: lines.reduce((total, line) => total + line.quantity, 0), Amount: this.gross() },
       },
@@ -575,6 +585,12 @@ export class SalesFormPage {
       toast.warn('Nothing to post', 'Add at least one line with a quantity.');
       return;
     }
+    // Checked on the lines actually sent, so a blank row can't hide a problem.
+    const totals = invoiceTotals(details, this.discount(), this.discountType(), this.receiveAmount());
+    if (totals.problems.length) {
+      toast.warn('Check the invoice', describeInvoiceProblem(totals.problems[0]));
+      return;
+    }
     this.saving.set(true);
     const payload: Partial<SalesEntry> = {
       invoiceDate: this.invoiceDate(),
@@ -592,7 +608,7 @@ export class SalesFormPage {
       })),
       discount: this.discount(),
       discountType: this.discountType(),
-      receiveAmount: this.receiveAmount(),
+      receiveAmount: totals.received,
       paymentMode: this.paymentMode(),
       paymentAccountId: this.paymentAccountId(),
       remarks: this.remarks(),

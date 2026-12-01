@@ -2,6 +2,17 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P4.3 Shared invoice totals (session 3)
+`pos-terminal.ts` and `sales-form.ts` read every figure (gross, discount, net, due/change) from one
+`totals = computed(() => invoiceTotals(...))`; the inline sums are gone. The POS computes the tracking
+"received" from a first pass with nothing tendered, then the real pass with `giveChange`. Before posting, both
+re-check (the form re-checks only the lines it sends) and stop with `toast.warn` + the problem sentence; the problem
+is also shown under the totals with `role="alert"`. Payloads send `totals.received`. Invoice print uses the rounded
+line totals. Tests: `invoice-totals.spec.ts` +6 edge cases (flat discount = total, 0.1+0.2, exact vs one cent over,
+change after a percent discount, bad discount at the POS, 3-dp quantity); new `features/sales/invoice-totals.wiring.spec.ts`
+mounts both pages and checks the `posApi.sales.create` payload (6 tests). 86/86, build OK (90.86 kB transferred).
+Browser: signed in as devtest01; found B10 (no items for non-admin), so the live sale is pending an admin sign-in.
+
 ## 2026-12-01 · P3.3 Responsive pass (session 2)
 Sweeps: 46 screens at 768 px (no page overflow); 13 editors + confirm + Ctrl+K at 768 and 375 px.
 **Bug fixed:** on phones every modal panel was 489 px wide in a 375 px screen (cut off, Save off-screen), because the

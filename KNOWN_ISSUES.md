@@ -15,6 +15,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 | B6 | Low | No pagination or server-side sorting on any `Search`. | Client-side sort and paging. |
 | B7 | Low | Postman and docs disagree in small ways (baseUrl port, `Menu/Search ?Search=`, User get-by-id is POST, ContactMail auth). | Follows the docs and the live dev API. |
 | B8 | Low | Returns aren't set against specific invoices: outstanding ignores them, ledger includes them. | Documented. |
+| B10 | High | `ItemRegistration/Search` and `CustomerRegistration/Search` return **no rows** for a non-admin token (devtest01, 2026-12-01) but all rows anonymously; `Stock/Search` is unaffected. A non-admin cashier therefore sees an empty POS catalogue and customer list. | None possible; same family as B3. Needs the API owner. |
 | B9 | Medium | Uploaded files (gallery, employee photo, NID, documents) are not served: `/uploads/…`, `/p/uploads/…` all 404. | Image links can't be built or verified (backlog P2.1, blocked). |
 
 ## Frontend
