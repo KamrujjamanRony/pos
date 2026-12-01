@@ -8,7 +8,7 @@ import type { Customer, DiscountType, Employee, Item, NamedEntity, PaymentMode, 
 import { posApi } from '@/lib/pos-api';
 import { print } from '@/lib/print-service';
 import { currentUserName, hasSuperAdminClaim } from '@/lib/session';
-import { watch } from '@/lib/store';
+import { readStorage, watch, writeStorage } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { UiButton, buttonClass } from '@/ui/button';
 import { UiCombobox } from '@/ui/combobox';
@@ -31,6 +31,8 @@ interface CartLine {
 type Key = number | string | null;
 
 const LABEL = 'mb-1 block text-[11.5px] font-medium text-muted';
+/** The POS branch chosen on this workstation (localStorage). */
+export const POS_BRANCH_KEY = 'biopro-pos.pos-branch';
 
 function swatch(name: string): string {
   return `linear-gradient(135deg, oklch(0.5 0.14 ${hueOf(name)}), oklch(0.44 0.17 ${(hueOf(name) + 40) % 360}))`;
@@ -269,6 +271,16 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
           <!-- Totals & payment -->
           <div class="mt-auto shrink-0 space-y-2.5 border-t border-line bg-surface-2/50 p-3.5">
             <div>
+              <!-- The sale's stock leaves this branch. Remembered on this workstation. -->
+              <label [class]="label" for="pos-branch">Branch</label>
+              <select id="pos-branch" class="ctl ctl-sm" (change)="chooseBranch(+$any($event.target).value)">
+                @for (branch of state().branches; track branch.id) {
+                  <option [value]="branch.id" [selected]="branch.id === branchId()">{{ branch.name }}</option>
+                }
+              </select>
+            </div>
+
+            <div>
               <label [class]="label" for="pos-customer">Customer</label>
               <ui-combobox
                 inputId="pos-customer"
@@ -445,6 +457,12 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
               <dt class="text-muted">Customer</dt>
               <dd class="font-medium text-ink">{{ invoice.customerName || 'Walk-in' }}</dd>
             </div>
+            @if (invoice.branchName) {
+              <div class="flex justify-between">
+                <dt class="text-muted">Branch</dt>
+                <dd class="font-medium text-ink">{{ invoice.branchName }}</dd>
+              </div>
+            }
             <div class="flex justify-between">
               <dt class="text-muted">Net amount</dt>
               <dd class="num font-medium text-ink">{{ currency(invoice.netAmount) }}</dd>
@@ -494,6 +512,16 @@ export class PosTerminalPage {
   protected readonly state = watch(lookupStore);
   /** Non-admin tokens only see rows they posted themselves (KNOWN_ISSUES B10). */
   protected readonly ownRecordsOnly = !hasSuperAdminClaim();
+  /**
+   * The branch the stock leaves. The API lists branches by name, so "the first one"
+   * was an accident of spelling; the cashier picks it and this workstation remembers it.
+   */
+  private readonly chosenBranch = signal<number | null>(readStorage<number | null>(POS_BRANCH_KEY, null));
+  protected readonly branchId = computed(() => {
+    const branches = this.state().branches;
+    const chosen = this.chosenBranch();
+    return branches.some((branch) => branch.id === chosen) ? chosen : (branches[0]?.id ?? null);
+  });
   protected readonly search = signal('');
   protected readonly category = signal<number | null>(null);
   protected readonly lines = signal<CartLine[]>([]);
@@ -554,7 +582,8 @@ export class PosTerminalPage {
   /** Positive: change to hand back. Negative: what stays due on the invoice. */
   protected readonly change = computed(() => {
     const { change, totalDue } = this.totals();
-    return change > 0 ? change : -Math.max(0, totalDue);
+    // Exact payment is 0, not -0 (which printed as "Change to return -0.00").
+    return change > 0 ? change : totalDue > 0 ? -totalDue : 0;
   });
   /** What the API would refuse, said before the cashier presses Complete sale. */
   protected readonly problem = computed(() => {
@@ -837,6 +866,11 @@ export class PosTerminalPage {
     });
   }
 
+  protected chooseBranch(id: number): void {
+    this.chosenBranch.set(id || null);
+    writeStorage(POS_BRANCH_KEY, id || undefined);
+  }
+
   protected async checkout(): Promise<void> {
     const snapshot = this.lines();
     if (!snapshot.length) return;
@@ -845,12 +879,17 @@ export class PosTerminalPage {
       toast.warn('Check the sale', describeInvoiceProblem(totals.problems[0]));
       return;
     }
+    const branchId = this.branchId();
+    if (branchId === null) {
+      toast.warn('No branch', 'Add a branch under Administration → Branches before selling.');
+      return;
+    }
     this.saving.set(true);
     // Kept for the receipt: `clear()` empties the cart the moment the sale posts.
     try {
       const invoice = await posApi.sales.create({
         invoiceDate: today(),
-        branchId: this.state().branches[0]?.id ?? 1,
+        branchId,
         customerId: toId(this.customerId()),
         byReferredId: toId(this.referredId()),
         byEmployeeId: toId(this.employeeId()),

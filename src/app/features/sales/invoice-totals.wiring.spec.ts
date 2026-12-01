@@ -6,7 +6,7 @@ import { lookupStore, lookups } from '@/lib/lookups';
 import type { CashAccount, DiscountType, Item, NamedEntity, SalesEntry } from '@/lib/models';
 import { posApi } from '@/lib/pos-api';
 import { toast } from '@/lib/toast';
-import { PosTerminalPage } from '../pos/pos-terminal';
+import { POS_BRANCH_KEY, PosTerminalPage } from '../pos/pos-terminal';
 import { SalesFormPage } from './sales-form';
 
 /** The POS and invoice form post what `invoiceTotals` says, and stop what the API would refuse. */
@@ -86,6 +86,16 @@ describe('POS terminal totals', () => {
     expect(create.mock.calls[0][0]).toMatchObject({ receiveAmount: 1000 });
   });
 
+  it('shows exact payment as 0 change, never -0', async () => {
+    const pos = await mount<PosHarness>(PosTerminalPage);
+    pos.addToCart(ANALYSER);
+    pos.discount.set(0);
+    expect(Object.is(pos.change(), 0)).toBe(true); // received tracks the payable
+    pos.received.set(1250.5);
+    pos.receivedTracks.set(false);
+    expect(Object.is(pos.change(), 0)).toBe(true);
+  });
+
   it('refuses a discount above the total without calling the API', async () => {
     const pos = await mount<PosHarness>(PosTerminalPage);
     pos.addToCart(ANALYSER);
@@ -128,5 +138,36 @@ describe('Sales invoice form totals', () => {
     expect(form.due()).toBe(250);
     await form.save();
     expect(create.mock.calls[0][0]).toMatchObject({ discount: 0.5, discountType: 'Tk', receiveAmount: 1000 });
+  });
+});
+
+describe('POS branch', () => {
+  interface BranchHarness extends PosHarness {
+    branchId: Signal<number | null>;
+    chooseBranch(id: number): void;
+  }
+  // The API lists branches by name, so the first one is not necessarily the counter's branch.
+  const BRANCHES = [{ id: 2, name: 'Chattogram' }, { id: 1, name: 'Dhaka' }] as NamedEntity[];
+
+  beforeEach(() => {
+    localStorage.removeItem(POS_BRANCH_KEY);
+    lookupStore.set((state) => ({ ...state, branches: BRANCHES }));
+  });
+
+  it('posts the branch chosen on the screen and remembers it for this workstation', async () => {
+    const pos = await mount<BranchHarness>(PosTerminalPage);
+    expect(pos.branchId()).toBe(2); // nothing chosen yet: the first listed
+    pos.chooseBranch(1);
+    pos.addToCart(ANALYSER);
+    await pos.checkout();
+    expect(create.mock.calls[0][0]).toMatchObject({ branchId: 1 });
+    expect(JSON.parse(localStorage.getItem(POS_BRANCH_KEY) ?? 'null')).toBe(1);
+  });
+
+  it('restores the remembered branch, and ignores one that no longer exists', async () => {
+    localStorage.setItem(POS_BRANCH_KEY, '1');
+    expect((await mount<BranchHarness>(PosTerminalPage)).branchId()).toBe(1);
+    localStorage.setItem(POS_BRANCH_KEY, '99');
+    expect((await mount<BranchHarness>(PosTerminalPage)).branchId()).toBe(2);
   });
 });
