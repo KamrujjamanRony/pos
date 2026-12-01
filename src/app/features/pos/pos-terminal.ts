@@ -46,6 +46,8 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
   template: `
     <!-- Every screen has one h1; the terminal shows none, so it is for screen readers. -->
     <h1 class="sr-only">POS terminal</h1>
+    <!-- Confirms a scan or tap without moving focus out of the search box. -->
+    <p class="sr-only" aria-live="polite" aria-atomic="true">{{ cartAnnouncement() }}</p>
     <div class="xl:grid xl:h-[calc(100dvh-7rem)] xl:min-h-144 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-4">
       <!-- Catalogue. Below xl it grows with the page and the cart lives in a sheet. -->
       <section class="surface-card flex flex-col xl:min-h-0 xl:overflow-hidden">
@@ -526,6 +528,8 @@ export class PosTerminalPage {
   protected readonly search = signal('');
   protected readonly category = signal<number | null>(null);
   protected readonly lines = signal<CartLine[]>([]);
+  /** What the last add did, for screen readers. */
+  protected readonly cartAnnouncement = signal('');
   protected readonly customerId = signal<Key>(null);
   protected readonly employeeId = signal<Key>(null);
   protected readonly referredId = signal<Key>(null);
@@ -673,6 +677,7 @@ export class PosTerminalPage {
       ];
     });
     this.receivedTracks.set(true);
+    this.cartAnnouncement.set(`${item.name} added, ${this.countOf(item.id)} in cart. Payable ${currency(this.net())}.`);
   }
 
   protected setQuantity(key: string, quantity: number): void {

@@ -27,7 +27,7 @@ const COLUMNS: Column<PurchaseEntry>[] = [
     header: 'Supplier',
     value: (row) => row.supplierName ?? '—',
     kind: 'strong',
-    sub: (row) => `${row.details.length} lines · ${row.receiptNo ?? ''}`,
+    sub: (row) => `${row.details.length} ${row.details.length === 1 ? 'line' : 'lines'} · ${row.receiptNo ?? ''}`,
   },
   { key: 'netAmount', header: 'Net', value: (row) => row.netAmount ?? 0, kind: 'money', align: 'right' },
   { key: 'cashPayment', header: 'Paid', value: (row) => row.cashPayment, kind: 'money', align: 'right', hideOnMobile: true },

@@ -377,6 +377,12 @@
   border-radius: 0.55rem;
 }
 
+/* Number boxes in editor tables: an auto-layout table squeezes them below their content
+ * (a ৳3,200 rate showed as "320"). This width fits 1,050,000.00; the table wrapper scrolls. */
+td .ctl-sm.text-right {
+  min-width: 6.5rem;
+}
+
 @utility grid-dots {
   background-image: radial-gradient(var(--c-border-strong) 1px, transparent 1px);
   background-size: 22px 22px;

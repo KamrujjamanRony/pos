@@ -34,7 +34,7 @@ const COLUMNS: Column<SalesEntry>[] = [
     header: 'Customer',
     value: (row) => row.customerName ?? 'Walk-in',
     kind: 'strong',
-    sub: (row) => `${row.details.length} lines · ${row.branchName ?? ''}`,
+    sub: (row) => `${row.details.length} ${row.details.length === 1 ? 'line' : 'lines'} · ${row.branchName ?? ''}`,
   },
   {
     key: 'courier',

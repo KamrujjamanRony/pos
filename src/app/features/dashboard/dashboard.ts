@@ -169,7 +169,7 @@ const EMPTY_BOOKS: Books = {
                         color="var(--viz-1)"
                         [ariaLabel]="item.itemName + ' share of sales'"
                       />
-                      <span class="num w-16 shrink-0 text-right text-[11.5px] text-faint">{{ item.quantity }} units</span>
+                      <span class="num w-16 shrink-0 text-right text-[11.5px] text-faint">{{ item.quantity }} {{ item.quantity === 1 ? 'unit' : 'units' }}</span>
                     </div>
                   </div>
                 </li>

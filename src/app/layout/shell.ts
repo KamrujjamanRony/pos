@@ -1,4 +1,5 @@
-import { Component, ElementRef, computed, effect, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, signal, untracked, viewChild } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { Router, RouterOutlet } from '@angular/router';
 import { inject } from '@angular/core';
 import { inFlight } from '@/lib/api';
@@ -29,13 +30,15 @@ import { AppTopbar } from './topbar';
         ></span>
       </div>
     } @else {
+      <!-- Says which page opened after an in-app move; focus stays where the user was. -->
+      <p class="sr-only" aria-live="polite" aria-atomic="true">{{ pageAnnouncement() }}</p>
       <!-- Indeterminate progress for in-flight requests. Mounted only while busy,
-           so an idle app runs no infinite animation underneath open dialogs. -->
+           so an idle app runs no infinite animation underneath open dialogs. Visual only: background
+           refreshes run every minute and would be noise for screen readers. -->
       @if (busy()) {
         <div
           class="animate-fade pointer-events-none fixed inset-x-0 top-0 z-120 h-0.5 overflow-hidden"
-          role="progressbar"
-          aria-label="Loading"
+          aria-hidden="true"
         >
           <div
             class="h-full w-1/3 rounded-full bg-linear-to-r from-transparent via-brand to-transparent"
@@ -100,6 +103,9 @@ export class AppShell {
   private readonly grants = watch(access);
   /** The route content re-enters (and replays its rise) whenever the path changes. */
   protected readonly routeKey = computed(() => [this.path()]);
+  private readonly title = inject(Title);
+  /** The page name for screen readers, set after each in-app navigation (not on the first load). */
+  protected readonly pageAnnouncement = signal('');
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
 
   /** Moves focus into the page itself (a plain #fragment would resolve against <base href> and reload). */
@@ -110,6 +116,18 @@ export class AppShell {
 
   constructor() {
     restoreLayout();
+
+    // A route change only swaps the content and the tab title, which screen readers do not read out.
+    let shownPath = untracked(this.path);
+    effect((onCleanup) => {
+      const path = this.path();
+      if (path === shownPath) return;
+      shownPath = path;
+      this.pageAnnouncement.set('');
+      // The router sets the title as the navigation ends; read it a moment later.
+      const timer = setTimeout(() => this.pageAnnouncement.set(this.title.getTitle().split(' · ')[0]), 150);
+      onCleanup(() => clearTimeout(timer));
+    });
 
     // Renews the access token shortly before it expires, for as long as someone is signed in.
     effect((onCleanup) => {

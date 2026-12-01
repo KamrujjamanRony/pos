@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, input } from '@angular/core';
 import { IconName, UiIcon } from './icon';
 
 export type Tone = 'brand' | 'pos' | 'neg' | 'warn' | 'info' | 'neutral';
@@ -179,9 +179,9 @@ export class UiSkeleton {
     </label>
     <ng-content />
     @if (error()) {
-      <p class="animate-fade mt-1.5 text-[12px] font-medium text-neg">{{ error() }}</p>
+      <p class="animate-fade mt-1.5 text-[12px] font-medium text-neg" [attr.id]="messageId()">{{ error() }}</p>
     } @else if (hint()) {
-      <p class="mt-1.5 text-[12px] text-faint">{{ hint() }}</p>
+      <p class="mt-1.5 text-[12px] text-faint" [attr.id]="messageId()">{{ hint() }}</p>
     }
   `,
   host: { class: 'block min-w-0' },
@@ -192,6 +192,28 @@ export class UiField {
   readonly hint = input('');
   readonly error = input('');
   readonly required = input(false);
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly messageId = computed(() => (this.for() ? `${this.for()}-message` : null));
+
+  constructor() {
+    // Screen readers read the error or hint with the control: link it through aria-describedby.
+    // The control is projected content, so the link is set on the element itself.
+    afterRenderEffect(() => {
+      const id = this.for();
+      const messageId = this.messageId();
+      const hasMessage = !!(this.error() || this.hint());
+      if (!id || !messageId) return;
+      const control = [...this.host.nativeElement.querySelectorAll<HTMLElement>('[id]')].find((el) => el.id === id);
+      if (!control) return;
+      const tokens = (control.getAttribute('aria-describedby') ?? '')
+        .split(/\s+/)
+        .filter((token) => token && token !== messageId);
+      if (hasMessage) tokens.push(messageId);
+      if (tokens.length) control.setAttribute('aria-describedby', tokens.join(' '));
+      else control.removeAttribute('aria-describedby');
+    });
+  }
 }
 
 /** Small summary tile: a label over a number, used above list screens. */

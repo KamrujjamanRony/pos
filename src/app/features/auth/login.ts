@@ -207,7 +207,11 @@ export class LoginPage {
     event.preventDefault();
     this.touched.set({ username: true, password: true });
     const username = this.username().trim();
-    if (!username || !this.password()) return;
+    if (!username || !this.password()) {
+      // Take the user (and a screen reader) to the first field to fix; its error is linked to it.
+      document.getElementById(username ? 'password' : 'username')?.focus();
+      return;
+    }
     try {
       await auth.login({ username, password: this.password() });
       toast.success('Signed in', `Welcome back, ${username}.`);
