@@ -31,7 +31,7 @@ const list = [...unique.values()];
 const M = {
   Authentication: ["`/login`, top bar, Settings → Session", "`auth.*`, `token-refresh.ts`", "none", "E2E sign-in/refresh (s3–s6); Unit token-refresh (9)"],
   Menu: ["`/admin/menus`, `/admin/users`", "`posApi.menus`, `menuTree`", "Menu", "Load + axe (s6); API"],
-  User: ["`/admin/users`", "`posApi.users`", "User", "API PUT (s3); Load (s6)"],
+  User: ["`/admin/users`", "`posApi.users`", "User", "API PUT (s3); E2E create (s7)"],
   Branch: ["`/admin/branches`", "`posApi.branches` (master-page)", "Branch", "E2E create/rename/delete (P2.5)"],
   CourierName: ["`/admin/couriers`", "`posApi.couriers`", "Courier Name", "E2E (P2.5)"],
   Department: ["`/people/departments`", "`posApi.departments`", "Department", "API create; Load"],
@@ -92,12 +92,13 @@ const BLOCKED = {
 const UNVERIFIED = {
   "POST /ContactMail": "Not sent: sends a real e-mail (outward action) and the dev API has no mail server. Form + validation in place.",
   "POST /Authentication/forgot-password": "Not sent: would e-mail a real account. UI wired on the sign-in page.",
-  "POST /Authentication/logout-all": "Not clicked: revokes every session of the signed-in user. Wired in Settings → Session.",
 };
 const NOTES = {
   "POST /SalesEntry": "Customer now **required** (s7): the API refuses `customerId: null` with 400 (B12, probed s7).",
   "POST /Authentication/guest-token": "s7: 200 with `g-token`; a guest cannot write (401), probed.",
   "POST /Authentication/logout": "s7: called after each probe sign-in.",
+  "POST /Authentication/logout-all": "s7 E2E as qa-readonly from the account menu: 200, signed out; both devices' refresh tokens then 401. Offered to every signed-in user (account menu + Settings).",
+  "POST /User": "s7 E2E: qa-readonly and qa-cashier created through `/admin/users`.",
 };
 
 const rows = [];
@@ -160,12 +161,15 @@ mocked API · **Load** screen loads with no API/console error and passes axe · 
 | C missing frontend | ${tally.C} | ${pct(tally.C, total)} | ${pct(tally.C, applicable)} |
 | D backend blocked (B9 files) | ${tally.D} | ${pct(tally.D, total)} | ${pct(tally.D, applicable)} |
 | E not applicable (justified) | ${tally.E} | ${pct(tally.E, total)} | — |
-| F not verified (outward action / no mail server) | ${tally.F} | ${pct(tally.F, total)} | ${pct(tally.F, applicable)} |
+| F not verified (sends e-mail / no mail server) | ${tally.F} | ${pct(tally.F, total)} | ${pct(tally.F, applicable)} |
 
 Every applicable operation has a reachable UI (A + D + F = ${applicable}: **100 % integrated**); **${pct(tally.A, applicable)}** of them
 are verified end to end. Not 100 % complete: the ${tally.D} D rows need the API to serve uploaded files (B9), and the ${tally.F} F
-rows send e-mail or revoke all sessions, which needs the user's go-ahead or a mail server.
+rows send e-mail, which needs the user's go-ahead or a mail server.
 
+**Roles (s7, test users \`qa-readonly\` = view on every non-admin screen, \`qa-cashier\` = POS, customers, receipts):**
+sidebar, direct URLs, action buttons and the account menu match the grants for both; the server refuses every
+write outside the grants with 403 naming the menu and action, and lets granted writes through to validation.
 **Role caveat (every A row read by a non-admin):** with a non-admin token the API returns only rows that user posted,
 from every table with \`postBy\` (B10, re-probed s7: items, customers, suppliers, sales, customer prices → 0 rows for
 the test user; branches and stock unaffected). The UI is complete; such users see empty lists until the API changes.

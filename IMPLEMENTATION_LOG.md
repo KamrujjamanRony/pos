@@ -2,6 +2,18 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 7 (part 2): test users and role E2E
+- With the user's OK, created `qa-readonly` (view on every screen except Admin) and `qa-cashier` (Sales Entry,
+  Sales Return, Customer Registration, Receipt: view + create; Branch, Item Registration, Cash In Hand: view) through
+  `/admin/users` as admin. Passwords chosen for the test, stored only in the git-ignored
+  `.claude/dev-test-users.local.json`; probes read that file and print status codes only.
+- Role E2E (browser on 127.0.0.1:4400 so the admin session stayed, plus an API probe): see `FINAL_QA_REPORT.md`.
+  UI and server agree for both roles. B10 confirmed to block cashiers (empty POS).
+- Fixed F23: `layout/topbar.ts` account menu shows Settings / Users only when `mayOpenPath` allows, and offers
+  "Sign out of all devices" to every non-guest; `auth.confirmLogoutAll()` shared with Settings. `auth.spec.ts` (3).
+  Verified in the browser (read-only and admin) and by running logout-all for qa-readonly (refresh tokens → 401).
+- Coverage: A 170 / D 4 / E 19 / F 2 (96.6 % of applicable). Tests 125/125, build OK.
+
 ## 2026-12-01 · Session 7: API coverage audit, B12
 - Canonical inventory: `scripts/api-inventory.cjs` reads the Postman collection (210 requests → 195 unique
   operations) and writes the per-operation matrix in `API_COVERAGE.md`. The docs' endpoint tables list the same

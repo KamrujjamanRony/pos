@@ -15,7 +15,7 @@ The pictures use demo data. The signed-in user is shown as "Demo Admin" and the 
    **Forgot password?**; reset instructions are sent by the server.
 3. **Explore as guest** opens a read-only session: you can look, not change anything.
 4. Sign out from your name in the top-right corner, or **Settings → Session**. **Sign out of all
-   devices** ends every session you have (a lost phone, a shared till); other devices stop within 15 minutes.
+   devices** (in the same name menu, for every user) ends every session you have (a lost phone, a shared till); other devices stop within 15 minutes.
 
 You stay signed in while you work: the session renews itself in the background. After a long break you
 may be asked to sign in again.

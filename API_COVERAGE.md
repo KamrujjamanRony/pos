@@ -19,17 +19,20 @@ mocked API · **Load** screen loads with no API/console error and passes axe · 
 
 | | Operations | Share of all 195 | Share of 176 frontend-applicable |
 |---|---|---|---|
-| A fully implemented and verified | 169 | 86.7 % | **96.0 %** |
+| A fully implemented and verified | 170 | 87.2 % | **96.6 %** |
 | B integrated, UI incomplete | 0 | 0.0 % | 0.0 % |
 | C missing frontend | 0 | 0.0 % | 0.0 % |
 | D backend blocked (B9 files) | 4 | 2.1 % | 2.3 % |
 | E not applicable (justified) | 19 | 9.7 % | — |
-| F not verified (outward action / no mail server) | 3 | 1.5 % | 1.7 % |
+| F not verified (sends e-mail / no mail server) | 2 | 1.0 % | 1.1 % |
 
-Every applicable operation has a reachable UI (A + D + F = 176: **100 % integrated**); **96.0 %** of them
-are verified end to end. Not 100 % complete: the 4 D rows need the API to serve uploaded files (B9), and the 3 F
-rows send e-mail or revoke all sessions, which needs the user's go-ahead or a mail server.
+Every applicable operation has a reachable UI (A + D + F = 176: **100 % integrated**); **96.6 %** of them
+are verified end to end. Not 100 % complete: the 4 D rows need the API to serve uploaded files (B9), and the 2 F
+rows send e-mail, which needs the user's go-ahead or a mail server.
 
+**Roles (s7, test users `qa-readonly` = view on every non-admin screen, `qa-cashier` = POS, customers, receipts):**
+sidebar, direct URLs, action buttons and the account menu match the grants for both; the server refuses every
+write outside the grants with 403 naming the menu and action, and lets granted writes through to validation.
 **Role caveat (every A row read by a non-admin):** with a non-admin token the API returns only rows that user posted,
 from every table with `postBy` (B10, re-probed s7: items, customers, suppliers, sales, customer prices → 0 rows for
 the test user; branches and stock unaffected). The UI is complete; such users see empty lists until the API changes.
@@ -55,7 +58,7 @@ Writes are enforced server-side (s7: missing grant → 403 naming the menu and a
 | Authentication | `POST /Authentication/Login` | Login | anonymous | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **A** |  |
 | Authentication | `POST /Authentication/refresh-token` | Refresh token | anonymous | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **A** |  |
 | Authentication | `POST /Authentication/logout` | Logout | anonymous | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **A** | s7: called after each probe sign-in. |
-| Authentication | `POST /Authentication/logout-all` | Logout all devices | Bearer | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **F** | Not clicked: revokes every session of the signed-in user. Wired in Settings → Session. |
+| Authentication | `POST /Authentication/logout-all` | Logout all devices | Bearer | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **A** | s7 E2E as qa-readonly from the account menu: 200, signed out; both devices' refresh tokens then 401. Offered to every signed-in user (account menu + Settings). |
 | Authentication | `POST /Authentication/guest-token` | Guest token | anonymous | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **A** | s7: 200 with `g-token`; a guest cannot write (401), probed. |
 | Authentication | `POST /Authentication/forgot-password` | Forgot password | anonymous | `auth.*`, `token-refresh.ts` | `/login`, top bar, Settings → Session | E2E sign-in/refresh (s3–s6); Unit token-refresh (9) | **F** | Not sent: would e-mail a real account. UI wired on the sign-in page. |
 | Authentication | `GET /Authentication/reset-password` | Reset password | anonymous | — | — | — | **E** | Opened from the reset e-mail link on the API itself, not from the SPA. |
@@ -65,11 +68,11 @@ Writes are enforced server-side (s7: missing grant → 403 naming the menu and a
 | Menu | `PUT /Menu/{id}` | Update | Bearer + `Menu` edit | `posApi.menus`, `menuTree` | `/admin/menus`, `/admin/users` | Load + axe (s6); API | **A** |  |
 | Menu | `DELETE /Menu/{id}` | Delete | Bearer + `Menu` delete | `posApi.menus`, `menuTree` | `/admin/menus`, `/admin/users` | Load + axe (s6); API | **A** |  |
 | Menu | `GET /Menu/GenerateTreeData` | Generate tree data | none (B1) | `posApi.menus`, `menuTree` | `/admin/menus`, `/admin/users` | Load + axe (s6); API | **A** |  |
-| User | `POST /User` | Create | Bearer + `User` create | `posApi.users` | `/admin/users` | API PUT (s3); Load (s6) | **A** |  |
+| User | `POST /User` | Create | Bearer + `User` create | `posApi.users` | `/admin/users` | API PUT (s3); E2E create (s7) | **A** | s7 E2E: qa-readonly and qa-cashier created through `/admin/users`. |
 | User | `POST /User/{id}` | Get by id | Bearer + `User` create | — | — | — | **E** | User Search + `Menu/GenerateTreeData` already give the screen every field; a second read adds nothing. |
-| User | `POST /User/Search` | Search | Bearer | `posApi.users` | `/admin/users` | API PUT (s3); Load (s6) | **A** |  |
-| User | `PUT /User/{id}` | Edit permissions | Bearer + `User` edit | `posApi.users` | `/admin/users` | API PUT (s3); Load (s6) | **A** |  |
-| User | `DELETE /User/{id}` | Delete | Bearer + `User` delete | `posApi.users` | `/admin/users` | API PUT (s3); Load (s6) | **A** |  |
+| User | `POST /User/Search` | Search | Bearer | `posApi.users` | `/admin/users` | API PUT (s3); E2E create (s7) | **A** |  |
+| User | `PUT /User/{id}` | Edit permissions | Bearer + `User` edit | `posApi.users` | `/admin/users` | API PUT (s3); E2E create (s7) | **A** |  |
+| User | `DELETE /User/{id}` | Delete | Bearer + `User` delete | `posApi.users` | `/admin/users` | API PUT (s3); E2E create (s7) | **A** |  |
 | Branch | `POST /Branch` | Create | Bearer + `Branch` create | `posApi.branches` (master-page) | `/admin/branches` | E2E create/rename/delete (P2.5) | **A** |  |
 | Branch | `POST /Branch/Search` | Search | none (B1) | `posApi.branches` (master-page) | `/admin/branches` | E2E create/rename/delete (P2.5) | **A** |  |
 | Branch | `PUT /Branch/{id}` | Update | Bearer + `Branch` edit | `posApi.branches` (master-page) | `/admin/branches` | E2E create/rename/delete (P2.5) | **A** |  |

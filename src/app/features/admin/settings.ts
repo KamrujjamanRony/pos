@@ -1,7 +1,6 @@
 import { Component, computed, signal } from '@angular/core';
 import { auth } from '@/lib/auth';
 import { config } from '@/lib/config';
-import { confirm } from '@/lib/confirm';
 import { posApi } from '@/lib/pos-api';
 import { print, type Letterhead } from '@/lib/print-service';
 import { session } from '@/lib/session';
@@ -307,18 +306,9 @@ export class SettingsPage {
 
   /** Ends every session this user has, e.g. after a lost or shared device. */
   protected async signOutEverywhere(): Promise<void> {
-    const ok = await confirm.ask({
-      title: 'Sign out of all devices?',
-      message: 'Every browser and till signed in as you is signed out within 15 minutes, including this one, which signs out now.',
-      confirmLabel: 'Sign out everywhere',
-      tone: 'danger',
-    });
-    if (!ok) return;
     this.signingOutAll.set(true);
     try {
-      await auth.logoutAll();
-    } catch {
-      /* surfaced by the transport */
+      await auth.confirmLogoutAll();
     } finally {
       this.signingOutAll.set(false);
     }

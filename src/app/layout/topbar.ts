@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, effect, signal, viewChild } from '@ang
 import { RouterLink } from '@angular/router';
 import { auth } from '@/lib/auth';
 import { initials } from '@/lib/format';
+import { access, mayOpenPath } from '@/lib/permissions';
 import { session } from '@/lib/session';
 import { watch } from '@/lib/store';
 import { isDark, systemDark, themePreference, toggleTheme } from '@/lib/theme';
@@ -191,14 +192,25 @@ function breadcrumbs(url: string): Crumb[] {
               <p class="truncate text-[12px] text-muted">&#64;{{ user()?.userName }}</p>
             </div>
             <div class="p-1.5">
-              <a routerLink="/admin/settings" [class]="menuLink" (click)="menuOpen.set(false)">
-                <ui-icon name="settings" [size]="16" />
-                Workspace settings
-              </a>
-              <a routerLink="/admin/users" [class]="menuLink" (click)="menuOpen.set(false)">
-                <ui-icon name="key" [size]="16" />
-                Users &amp; access
-              </a>
+              <!-- Only links the route guard would let through (same rule as the sidebar). -->
+              @if (mayOpen('/admin/settings')) {
+                <a routerLink="/admin/settings" [class]="menuLink" (click)="menuOpen.set(false)">
+                  <ui-icon name="settings" [size]="16" />
+                  Workspace settings
+                </a>
+              }
+              @if (mayOpen('/admin/users')) {
+                <a routerLink="/admin/users" [class]="menuLink" (click)="menuOpen.set(false)">
+                  <ui-icon name="key" [size]="16" />
+                  Users &amp; access
+                </a>
+              }
+              @if (!guest()) {
+                <button type="button" [class]="menuLink + ' w-full text-left'" (click)="signOutEverywhere()">
+                  <ui-icon name="lock" [size]="16" />
+                  Sign out of all devices
+                </button>
+              }
               <button
                 type="button"
                 class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] text-neg transition hover:bg-neg-soft"
@@ -223,6 +235,7 @@ export class AppTopbar {
   protected readonly trail = computed(() => breadcrumbs(this.url()));
   protected readonly user = watch(session, (state) => state?.user ?? null);
   protected readonly guest = computed(() => this.user()?.role === 'Guest');
+  private readonly access = watch(access);
   private readonly preference = watch(themePreference);
   private readonly system = watch(systemDark);
   protected readonly dark = computed(() => isDark(this.preference(), this.system()));
@@ -267,6 +280,15 @@ export class AppTopbar {
 
   protected toggleTheme(event: MouseEvent): void {
     toggleTheme(event.currentTarget as HTMLElement);
+  }
+
+  protected mayOpen(path: string): boolean {
+    return mayOpenPath(this.access(), path);
+  }
+
+  protected signOutEverywhere(): void {
+    this.menuOpen.set(false);
+    void auth.confirmLogoutAll();
   }
 
   protected signOut(): void {

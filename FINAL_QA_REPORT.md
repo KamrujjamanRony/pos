@@ -20,7 +20,12 @@ Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev A
 | B12 walk-in | API | `customerId: null` refused (400) → the frontend now requires a customer |
 | POS + invoice without a customer | Browser | "Choose a customer", focus to the picker, 0 write requests; axe 0 |
 | Kept records | API | BLI26120001 and customer id 3 unchanged |
-| Tests / build | Unit | 122/122; build OK, 91.31 kB transferred |
+| Test users | Browser | `qa-readonly`, `qa-cashier` created via `/admin/users` (user's OK) |
+| Read-only role | Browser + API | 40 screens, no POS/admin; /pos, /admin/*, …/new redirected; no New/Edit/Delete visible; all writes 403 |
+| Cashier role | Browser + API | POS, new invoice, customers, receipts open; purchases/users blocked; New customer/receipt only; delete 403; granted creates reach validation. **POS empty: B10** |
+| Account menu (F23) | Browser | links follow the grants; "Sign out of all devices" for every user; axe 0; admin unchanged |
+| logout-all | Browser + API | as qa-readonly: 200, signed out; both devices' refresh tokens → 401 |
+| Tests / build | Unit | 125/125; build OK, 91.28 kB transferred |
 
 ## Automated
 

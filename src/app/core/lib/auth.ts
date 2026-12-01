@@ -1,4 +1,5 @@
 import { api, ApiError } from "./api";
+import { confirm } from "./confirm";
 import { hueOf } from "./format";
 import type { AuthTokens, LoginRequest, SessionUser } from "./models";
 import { saveSession, session, tokenClaims } from "./session";
@@ -79,6 +80,27 @@ export const auth = {
   async logoutAll(): Promise<void> {
     await api.post("Authentication/logout-all", {});
     saveSession(null);
+  },
+
+  /**
+   * Asks first, then `logoutAll`. Any signed-in user may do this (the API needs only a
+   * bearer token), so it is offered in the account menu as well as Settings → Session.
+   * Resolves `false` when the user cancels; API errors are surfaced by the transport.
+   */
+  async confirmLogoutAll(): Promise<boolean> {
+    const ok = await confirm.ask({
+      title: "Sign out of all devices?",
+      message: "Every browser and till signed in as you is signed out within 15 minutes, including this one, which signs out now.",
+      confirmLabel: "Sign out everywhere",
+      tone: "danger",
+    });
+    if (!ok) return false;
+    try {
+      await this.logoutAll();
+    } catch {
+      /* surfaced by the transport */
+    }
+    return true;
   },
 
   /** Clears the local session; the shell sees it go and routes to sign-in. */

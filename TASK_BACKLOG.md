@@ -37,7 +37,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P4.2 `api.spec.ts`: envelope unwrap, bare payload, success:false at 200, client permission pre-check (no request sent), granted write, network-failure message, shared in-flight reads (7 tests)
 - [x] P4.2b Token renewal tests (`core/lib/token-refresh.spec.ts`, 9): 401 → refresh → replay with the rotated pair stored; concurrent 401s share one refresh; early renewal inside 60 s; adopting another tab's rotated tokens without a refresh call; refused refresh ends the session with one notice; 5xx keeps the session; "not allowed" 401 is not renewed; no retry loop; guests never renew
 - [x] P4.3 `core/lib/invoice-totals.ts` (`invoiceTotals`, `describeInvoiceProblem`) follows the API rules (per-line rounding, quantity 3 dp, INVALID_DISCOUNT, INVALID_PAYMENT, change at the POS) and is the only totals code in `pos-terminal.ts` and `sales-form.ts`. Both show the problem inline (`role=alert`) and refuse to post it (toast, no request). POS posts `receiveAmount` = amount tendered capped at the payable (change shown); the invoice form refuses overpayment. Tests: 14 unit + 6 component tests on the actual payload (86/86). **Live browser check pending:** devtest01 sees no items (B10) and Aman's sign-in needs the user (see NEXT_SESSION).
-- [B] P4.4 Read-only and cashier test users on the dev API. Blocked: needs the user's OK to create accounts.
+- [x] P4.4 Test users on the dev API (user's OK, session 7): `qa-readonly` (view on every non-admin screen) and `qa-cashier` (POS: Sales Entry + Sales Return + Customer Registration + Receipt create; Branch, Item Registration, Cash In Hand view). Created through `/admin/users`; credentials only in `.claude/dev-test-users.local.json` (git-ignored).
 - [x] P4.5 Bundle and request review (dev API, devtest01): no duplicate requests. Cold loads: POS 18 (one per lookup list), invoice list 2, dashboard 26 (its two `Report/DailySales` calls are this period and the previous one, by design). In-app moves: dashboard → POS 0 requests (lookup cache), invoice form 0; dashboard reports refetch on return and lookup lists revalidate after 30 s (`STALE_MS`), both by design. Build: initial 343 kB raw / 90.9 kB transferred; 67 lazy chunks, largest pos-terminal 8.5 kB transferred. No change needed.
 
 ## P5: session 5 (2026-12-01): investigation, audits, fixes
@@ -82,13 +82,23 @@ Work top to bottom; a blocked task never stops the ones after it.
       endpoint table in the docs (same set). Generator: `node scripts/api-inventory.cjs` → `API_COVERAGE.md`.
 - [x] P7.2 Per-operation audit against the service layer and screens: A 169, D 4 (B9 files), E 19 (justified),
       F 3 (e-mail / revoke all sessions), B 0, C 0. 96.0 % of the 176 applicable operations verified; 100 % integrated.
+      After P7.7: A 170, F 2 → 96.6 %.
 - [x] P7.3 B12 fix: POS and invoice form require a customer (`CUSTOMER_REQUIRED`), focus the picker, send nothing;
       guides EN/BN; 3 tests (122/122). Browser: both screens refuse with no request (page write guard); axe 0.
 - [x] P7.4 Backend recheck (read-only probes): B1, B2, B4, B10 still open; B12 confirmed; B11 answered by the docs;
       B9 unverifiable (no stored file); writes enforced (401/403); a guest token cannot write.
-- [B] P7.5 F rows: ContactMail, forgot-password, logout-all. Need the user's OK (they send e-mail or end every
-      session) or a mail server on the dev API.
-- [B] P7.6 Non-admin role E2E (cashier, read-only): needs test users (P4.4) and B10 fixed.
+- [~] P7.5 F rows: **logout-all done** (P7.7). Left: ContactMail, forgot-password — they send real e-mail; need the
+      user's OK and a mail server on the dev API.
+- [x] P7.6 Role E2E with both test users (browser on 127.0.0.1:4400 + API probe). Sidebar, direct URLs (/pos, /admin/*,
+      /purchase/*, …/new), action buttons and account menu match the grants; server: 403 naming menu + action outside
+      the grants, granted writes reach validation (bodies that could not save). **Cashier cannot sell: B10** hides
+      every item (POS "No items to sell"), customer, invoice and receipt from non-admins. Stays open on the API side.
+- [x] P7.7 Found by P7.6 and fixed: the account menu offered **Workspace settings** and **Users & access** to users the
+      route guard turns away; non-admins had no way to **Sign out of all devices** (Settings needs the Admin menu,
+      the API needs only a token). Menu links now use `mayOpenPath`; "Sign out of all devices" is in the account
+      menu for every non-guest; one shared `auth.confirmLogoutAll()` (Settings uses it too). Tests `auth.spec.ts` (3)
+      → 125/125. Browser: read-only menu shows only the two sign-out items, admin unchanged, axe 0; logout-all run
+      as qa-readonly → 200 and signed out; API: both devices' refresh tokens then 401.
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)

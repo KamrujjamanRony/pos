@@ -9,9 +9,12 @@ Updated: 2026-12-01, end of session 7 (API coverage audit + B12 fix).
   after it (`319549c` onward) are **local only**. The user does not want pushes.
 - **Working tree:** clean after the final commit.
 - **Session 7:** canonical API inventory (195 operations; `node scripts/api-inventory.cjs` regenerates
-  `API_COVERAGE.md`): A 169, D 4, E 19, F 3, B 0, C 0 → 96.0 % of 176 applicable verified, 100 % integrated.
+  `API_COVERAGE.md`): A 170, D 4, E 19, F 2, B 0, C 0 → 96.6 % of 176 applicable verified, 100 % integrated.
+- **Test users (user's OK, session 7):** `qa-readonly`, `qa-cashier` on the dev API; credentials only in
+  `.claude/dev-test-users.local.json` (git-ignored; scripts read it, never print it). Role E2E done (P7.6); cashier
+  blocked from selling by B10. Account-menu fix P7.7.
   B12 confirmed and fixed (customer required in the POS and invoice form). Backend re-probed: B1, B2, B4, B10 open.
-- **Tests:** `npx ng test --watch=false` → **122/122** (18 files). **Build:** `npx ng build` OK, initial
+- **Tests:** `npx ng test --watch=false` → **125/125** (19 files). **Build:** `npx ng build` OK, initial
   345.09 kB raw / **91.31 kB** transferred, no warnings.
 - **Session 6 verified (admin, dev API, read-only):** sign-in re-scan (on `127.0.0.1:4400`, own storage
   origin), all 46 routes + both edit pages axe 0 light + dark, 200 % and 400 % reflow on all routes (measured on `<main>`),
@@ -32,8 +35,8 @@ customer from **Customer registration**.
 ## What is left (needs someone else)
 
 1. **User:** approvals for F8 (Angular 22.3 update, plan in
-   `RELEASE_READINESS.md`), P4.4 test users (then P7.6 role E2E), P7.5 (send a ContactMail / forgot-password,
-   click Sign out everywhere), D6 deployment. Optional: one test upload to re-check B9.
+   `RELEASE_READINESS.md`), P7.5 (send a ContactMail / forgot-password; needs a mail server),
+   D6 deployment. Optional: one test upload to re-check B9.
 2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, re-probed in session 7): B1, B2, B10, B4, B9. B12 needs
    no API change (optional clearer error); B11 is answered by the docs.
 3. Manual: a person listening with NVDA/JAWS (P5.1; exposure already verified, no reader installed here).
@@ -43,7 +46,7 @@ customer from **Customer registration**.
 
 `src/app/core/lib/invoice-totals.ts` · `features/pos/pos-terminal.ts` (branch picker `POS_BRANCH_KEY`) ·
 `layout/leave-guard.ts` · `core/lib/permissions.ts` · `core/lib/session.ts` · `public/web.config` ·
-`scripts/serve-prod.mjs` · `.claude/dev-test-user.local.json` (git-ignored; never print it).
+`scripts/serve-prod.mjs` · `.claude/dev-test-user.local.json`, `.claude/dev-test-users.local.json` (git-ignored; never print them).
 
 ## Lessons
 

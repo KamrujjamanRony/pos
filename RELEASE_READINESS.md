@@ -12,8 +12,8 @@ needs no approval or manual tool; the only frontend item left is a real NVDA/JAW
 
 | Gate | State | Evidence |
 |---|---|---|
-| API coverage | ✅ 195 operations audited; 176 applicable: 100 % integrated, 96.0 % verified | `API_COVERAGE.md` (session 7) |
-| Automated tests | ✅ 122/122 | `npx ng test --watch=false`, session 7 |
+| API coverage | ✅ 195 operations audited; 176 applicable: 100 % integrated, 96.6 % verified | `API_COVERAGE.md` (session 7) |
+| Automated tests | ✅ 125/125 | `npx ng test --watch=false`, session 7 |
 | Production build | ✅ 91.31 kB transferred initial | `npx ng build`, no warnings, session 7 |
 | Financial maths matches the API rules | ✅ unit + component tests | `invoice-totals.spec.ts` (14), `invoice-totals.wiring.spec.ts` (payload) |
 | Live POS sale in a browser | ✅ admin, dev API | BLI26120001: payload, change, prints, reprint (`FINAL_QA_REPORT.md`). Found and fixed the branch bug. |
@@ -53,7 +53,7 @@ needs no approval or manual tool; the only frontend item left is a real NVDA/JAW
 | Action | Why it is needed | Exact request |
 |---|---|---|
 | Test data | Sale BLI26120001 and customer "QA TEST CUSTOMER (session 5)" are **kept** in the dev DB (user's decision). They are dev-only and never reach production. | none |
-| Create test users (P4.4) | Read-only and cashier accounts to verify permissions with real data | "Create users `qa-readonly` and `qa-cashier` on the dev API" with the menu grants listed in `NEXT_SESSION.md` |
+| Create test users (P4.4) | ✅ done in session 7 (`qa-readonly`, `qa-cashier`) | role E2E in `FINAL_QA_REPORT.md` |
 | Angular patch update (F8) | Security advisories | "Run the F8 update" |
 | Push session-6 commits | You said not to push; listed for completeness | none unless you ask |
 | Deploy (D6) | Go-live | Only after B1/B2/B10 are fixed and you say so |

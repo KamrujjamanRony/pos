@@ -5,10 +5,10 @@ Updated: 2026-12-01 (end of session 7).
 
 | Area | State |
 |---|---|
-| API coverage | **195 operations** (canonical inventory, session 7). Applicable 176: **100 % integrated, 169 (96.0 %) verified**; 4 blocked by B9 (files), 3 not run (send e-mail / revoke all sessions). 19 not applicable, each justified. Per-operation matrix: `API_COVERAGE.md`. |
-| Permissions | Grants come only from `userMenu`. Route guard, sidebar, buttons and Ctrl+K share `mayOpenPath`/`allows`. The API enforces writes as well. |
+| API coverage | **195 operations** (canonical inventory, session 7). Applicable 176: **100 % integrated, 170 (96.6 %) verified**; 4 blocked by B9 (files), 2 not run (they send e-mail). 19 not applicable, each justified. Per-operation matrix: `API_COVERAGE.md`. |
+| Permissions | Grants come only from `userMenu`. Route guard, sidebar, account menu, buttons and Ctrl+K share `mayOpenPath`/`allows`. Session 7: E2E with test users `qa-readonly` and `qa-cashier` (UI and API agree; the API refuses writes outside the grants with 403). Cashiers cannot sell until B10 is fixed. |
 | Security | `SECURITY_AUDIT.md`. Frontend: no open high findings. Backend (re-probed session 7): B1 (anonymous reads), B2 (JWT aud/iss), B10 (non-admins see only own rows) still open; B11 answered by the docs. `docs/BACKEND-HANDOVER.md`. |
-| Tests | **122** unit/component tests pass (`npx ng test --watch=false`). |
+| Tests | **125** unit/component tests pass (`npx ng test --watch=false`). |
 | Build | `npx ng build` passes; first load 345.09 kB raw / **91.31 kB** transferred. `PERFORMANCE_AUDIT.md`. |
 | Accessibility | axe-core 4.14.1: **0 violations on all 46 routes, both edit pages and sign-in**, light and dark; 200 % zoom and 400 % reflow pass; screen-reader exposure reviewed (session 6). Left: a real NVDA/JAWS listening pass. `ACCESSIBILITY_AUDIT.md`. |
 | Browser verification | Admin and restricted user. Live POS sale BLI26120001 on the dev API: payload, change, discount/overpayment refusals, prints and reprint verified; POS branch bug found and fixed. `FINAL_QA_REPORT.md`. |
@@ -17,5 +17,5 @@ Updated: 2026-12-01 (end of session 7).
 | Production readiness | **Frontend: ready for a test deployment. Real data: no.** API blockers B1, B2, B10. See `RELEASE_READINESS.md`. |
 
 Session 7: B12 confirmed (the API refuses `customerId: null`) and fixed in the frontend (customer required).
-Remaining work needs the user or the API owner: approvals (F8 update, P4.4 test users, P7.5 e-mail/logout-all
-checks, D6 deploy), backend fixes (B1, B2, B10, B4, B9 in `docs/BACKEND-HANDOVER.md`), and a manual NVDA/JAWS pass.
+Remaining work needs the user or the API owner: approvals (F8 update, P7.5 e-mail checks,
+D6 deploy), backend fixes (B1, B2, B10, B4, B9 in `docs/BACKEND-HANDOVER.md`), and a manual NVDA/JAWS pass.
