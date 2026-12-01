@@ -109,6 +109,12 @@ Work top to bottom; a blocked task never stops the ones after it.
       (tighter cell padding, "No." line-number header with a screen-reader label, item column 11/10 rem). Browser:
       0 px overflow, Rate/Cost values fit, remove button in view, axe 0; 1024 and 768 px unchanged (no overflow).
 
+- [x] P7.10 F8 done (session 7, branch `f8-angular-update`): `@angular/*`, `@angular/build`, `@angular/cli` 22.1.x → **22.3.0** with the user's OK. `npx ng update @angular/core@22 @angular/cli@22`
+      (optional `use-library-builder` migration skipped: library projects only). Tests 125/125; build 89.08 kB transferred
+      (was 91.31); `npm audit --omit=dev` 0 (was 2 high). Browser on the CSP build: 46 routes, light and dark: all load,
+      each has an h1, axe 0, no console errors, no write requests; Ctrl+K BLI26120001 preview → Edit form (line and
+      customer loaded), not saved.
+
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)
 - [x] D2 Admin and cashier workflows (sections 4 and 11 of both guides)

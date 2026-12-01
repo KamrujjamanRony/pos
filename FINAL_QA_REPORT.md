@@ -26,6 +26,7 @@ Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev A
 | Account menu (F23) | Browser | links follow the grants; "Sign out of all devices" for every user; axe 0; admin unchanged |
 | logout-all | Browser + API | as qa-readonly: 200, signed out; both devices' refresh tokens → 401 |
 | Tests / build | Unit | 125/125; build OK, 91.28 kB transferred |
+| F8 Angular 22.3.0 | Unit + Browser | 125/125; 89.08 kB; 46 routes light + dark axe 0, no console errors; Ctrl+K → edit form |
 
 ## Automated
 

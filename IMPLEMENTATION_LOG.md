@@ -2,6 +2,13 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 7 (part 4): F8 Angular update
+- User's OK ("Run F8 update"); backend fixes deferred by the user. Branch `f8-angular-update`.
+  `npx ng update @angular/core@22 @angular/cli@22` → 22.3.0 (package.json, package-lock.json only; no code changes).
+- Tests 125/125; build 349.36 kB raw / 89.08 kB transferred; `npm audit --omit=dev` 0. Full tree 3 (test tooling).
+- Browser (CSP build, admin, write guard): 46 routes in dark and light, axe 0, h1 on each, no console errors, no writes;
+  Ctrl+K → BLI26120001 preview → Edit form with its line and customer; left without saving.
+
 ## 2026-12-01 · Session 7 (part 3): final audit
 - Matrix check by script: 195 rows, 195 unique; each has a status, every non-E row a page, every E/D/F row a reason
   (one terse D note expanded). Fresh anonymous read-only probe at 10:59 UTC (no sign-in, since that stores a refresh
