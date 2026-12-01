@@ -171,7 +171,7 @@ function breadcrumbs(url: string): Crumb[] {
         >
           <span
             class="grid size-8 place-items-center rounded-lg text-[12px] font-semibold text-white"
-            style="background: linear-gradient(135deg, var(--c-brand), var(--c-accent))"
+            style="background: linear-gradient(135deg, var(--c-fill-brand), var(--c-fill-accent))"
             >{{ initials(user()?.displayName) }}</span
           >
           <span class="hidden text-left sm:block">

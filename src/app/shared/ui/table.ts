@@ -182,7 +182,7 @@ type SortDirection = 'asc' | 'desc';
                 class="h-8 min-w-8 rounded-lg px-2 text-[13px] font-medium transition"
                 [class]="
                   p === page()
-                    ? 'bg-brand text-white shadow-soft'
+                    ? 'bg-fill-brand text-white shadow-soft'
                     : 'text-muted hover:bg-surface-2 hover:text-ink'
                 "
                 [attr.aria-current]="p === page() ? 'page' : null"

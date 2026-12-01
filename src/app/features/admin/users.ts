@@ -84,7 +84,7 @@ const COLUMNS = (screens: (row: AppUser) => number | undefined): Column<AppUser>
               type="button"
               [class]="
                 'rounded-full px-2.5 py-1 text-[11.5px] font-semibold capitalize transition-colors ' +
-                (flag.isSelected ? 'bg-brand text-white ' : 'bg-surface-2 text-muted hover:text-ink ') +
+                (flag.isSelected ? 'bg-fill-brand text-white ' : 'bg-surface-2 text-muted hover:text-ink ') +
                 (node().isSelected ? '' : 'opacity-40')
               "
               [disabled]="!node().isSelected"

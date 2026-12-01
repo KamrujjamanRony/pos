@@ -90,7 +90,7 @@ export class UiCard {
       <div class="flex min-w-0 items-center gap-3.5">
         @if (icon(); as glyph) {
           <span
-            class="grid size-11 place-items-center rounded-2xl bg-linear-to-br from-brand to-accent text-white shadow-glow"
+            class="grid size-11 place-items-center rounded-2xl bg-linear-to-br from-fill-brand to-fill-accent text-white shadow-glow"
           >
             <ui-icon [name]="glyph" [size]="21" />
           </span>

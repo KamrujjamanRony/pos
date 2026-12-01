@@ -23,7 +23,7 @@ const DOT: Record<Tone, string> = {
 const labelOf = (value: number) => COURIER_CONDITIONS.find((c) => c.value === value)?.label ?? 'Next';
 
 function swatch(name: string): string {
-  return `linear-gradient(135deg, oklch(0.62 0.16 ${hueOf(name)}), oklch(0.52 0.19 ${(hueOf(name) + 40) % 360}))`;
+  return `linear-gradient(135deg, oklch(0.5 0.14 ${hueOf(name)}), oklch(0.44 0.17 ${(hueOf(name) + 40) % 360}))`;
 }
 
 @Component({

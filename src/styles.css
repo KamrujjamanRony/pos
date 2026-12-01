@@ -17,22 +17,29 @@
   --c-surface-3: oklch(0.962 0.007 264);
   --c-border: oklch(0.905 0.008 264);
   --c-border-strong: oklch(0.855 0.012 264);
+  /* Text tokens (muted, faint, pos, neg, warn, info) meet 4.5:1 on every surface and soft fill (P3.4). */
   --c-text: oklch(0.24 0.026 264);
-  --c-muted: oklch(0.52 0.021 264);
-  --c-faint: oklch(0.66 0.016 264);
+  --c-muted: oklch(0.48 0.021 264);
+  --c-faint: oklch(0.53 0.016 264);
 
   --c-brand: oklch(0.55 0.212 285);
   --c-brand-soft: oklch(0.95 0.03 285);
   --c-brand-text: oklch(0.46 0.2 285);
   --c-accent: oklch(0.68 0.17 200);
 
-  --c-pos: oklch(0.62 0.16 158);
+  /* Solid fills under white text: at least 5:1 against white in both themes (WCAG AA). */
+  --c-fill-brand: oklch(0.52 0.2 285);
+  --c-fill-accent: oklch(0.5 0.12 200);
+  --c-fill-pos: oklch(0.5 0.14 158);
+  --c-fill-neg: oklch(0.55 0.2 22);
+
+  --c-pos: oklch(0.5 0.14 158);
   --c-pos-soft: oklch(0.95 0.05 158);
-  --c-neg: oklch(0.61 0.21 22);
+  --c-neg: oklch(0.53 0.2 22);
   --c-neg-soft: oklch(0.96 0.035 22);
-  --c-warn: oklch(0.72 0.16 75);
+  --c-warn: oklch(0.5 0.12 75);
   --c-warn-soft: oklch(0.96 0.05 85);
-  --c-info: oklch(0.62 0.16 245);
+  --c-info: oklch(0.52 0.15 245);
   --c-info-soft: oklch(0.95 0.04 245);
 
   /* Chart series. Validated categorical order (adjacent CVD ΔE 9.1, normal-vision
@@ -64,7 +71,7 @@
   --c-border-strong: oklch(0.38 0.03 268);
   --c-text: oklch(0.955 0.008 268);
   --c-muted: oklch(0.735 0.021 268);
-  --c-faint: oklch(0.6 0.024 268);
+  --c-faint: oklch(0.66 0.024 268);
 
   --c-brand: oklch(0.68 0.185 285);
   --c-brand-soft: oklch(0.32 0.075 285);
@@ -112,6 +119,10 @@
   --color-brand-soft: var(--c-brand-soft);
   --color-brand-text: var(--c-brand-text);
   --color-accent: var(--c-accent);
+  --color-fill-brand: var(--c-fill-brand);
+  --color-fill-accent: var(--c-fill-accent);
+  --color-fill-pos: var(--c-fill-pos);
+  --color-fill-neg: var(--c-fill-neg);
 
   --color-pos: var(--c-pos);
   --color-pos-soft: var(--c-pos-soft);

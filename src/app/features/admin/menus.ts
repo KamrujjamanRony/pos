@@ -157,7 +157,7 @@ const COLUMNS = (nameOfMenu: (id: number) => string): Column<MenuItem>[] => [
                   type="button"
                   [class]="
                     'rounded-full px-3 py-1.5 text-[12px] font-semibold capitalize transition-colors ' +
-                    (on ? 'bg-brand text-white' : 'bg-surface-2 text-muted hover:text-ink')
+                    (on ? 'bg-fill-brand text-white' : 'bg-surface-2 text-muted hover:text-ink')
                   "
                   [attr.aria-pressed]="on"
                   (click)="togglePermission(permission)"

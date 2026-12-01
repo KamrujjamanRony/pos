@@ -16,13 +16,13 @@ const BASE =
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'text-white bg-linear-to-br from-brand to-accent shadow-glow hover:brightness-110 ' +
+    'text-white bg-linear-to-br from-fill-brand to-fill-accent shadow-glow hover:brightness-110 ' +
     'hover:shadow-[0_10px_34px_-8px_color-mix(in_oklab,var(--c-brand)_62%,transparent)]',
   soft: 'bg-brand-soft text-brand-text hover:bg-brand/15 border border-transparent',
   ghost: 'text-muted hover:text-ink hover:bg-surface-2',
   outline: 'border border-line-strong text-ink bg-surface hover:bg-surface-2 hover:border-brand/50',
-  danger: 'text-white bg-neg hover:brightness-110 shadow-soft',
-  success: 'text-white bg-pos hover:brightness-110 shadow-soft',
+  danger: 'text-white bg-fill-neg hover:brightness-110 shadow-soft',
+  success: 'text-white bg-fill-pos hover:brightness-110 shadow-soft',
 };
 
 const SIZES: Record<ButtonSize, string> = {

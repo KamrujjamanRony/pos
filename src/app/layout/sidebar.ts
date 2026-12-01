@@ -37,7 +37,7 @@ const LINK_ACTIVE =
           (click)="closeMobile()"
         >
           <span
-            class="grid size-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-brand to-accent text-white shadow-glow"
+            class="grid size-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-fill-brand to-fill-accent text-white shadow-glow"
           >
             <ui-icon name="zap" [size]="19" />
           </span>

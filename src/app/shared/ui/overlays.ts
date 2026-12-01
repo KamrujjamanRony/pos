@@ -1,7 +1,7 @@
 import { Component, ElementRef, afterRenderEffect, computed, effect, input, model, viewChild } from '@angular/core';
 import { confirm, pendingConfirm } from '@/lib/confirm';
 import { watch } from '@/lib/store';
-import { dismissToast, toasts, type ToastTone } from '@/lib/toast';
+import { dismissToast, toasts, type Toast, type ToastTone } from '@/lib/toast';
 import { UiButton } from './button';
 import { IconName, UiIcon } from './icon';
 
@@ -52,11 +52,13 @@ const POPOVER_RESET = 'm-0 max-h-none max-w-none overflow-visible border-0 bg-tr
   selector: 'ui-toast-host',
   imports: [UiIcon],
   template: `
+    <!-- Always in the page, so the first toast is announced even though the popover below opens with it. -->
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ announce().polite }}</div>
+    <div class="sr-only" aria-live="assertive" aria-atomic="true">{{ announce().assertive }}</div>
     <div #region popover="manual" [class]="regionClass" role="region" aria-label="Notifications">
       @for (toast of list(); track toast.id) {
-        <output
+        <div
           [class]="'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-l-4 border-line bg-surface p-3.5 shadow-float ' + style(toast.tone).ring"
-          [attr.aria-live]="toast.tone === 'error' ? 'assertive' : 'polite'"
           [style.animation]="
             toast.leaving
               ? 'toast-out 0.22s cubic-bezier(0.4, 0, 1, 1) both'
@@ -80,13 +82,22 @@ const POPOVER_RESET = 'm-0 max-h-none max-w-none overflow-visible border-0 bg-tr
           >
             <ui-icon name="close" [size]="14" />
           </button>
-        </output>
+        </div>
       }
     </div>
   `,
 })
 export class UiToastHost {
   protected readonly list = watch(toasts);
+  /** The newest toast of each urgency, as text for the screen-reader live regions. */
+  protected readonly announce = computed(() => {
+    const text = (toast: Toast | undefined) => (toast ? [toast.title, toast.message].filter(Boolean).join('. ') : '');
+    const shown = this.list().filter((toast) => !toast.leaving);
+    return {
+      polite: text(shown.findLast((toast) => toast.tone !== 'error')),
+      assertive: text(shown.findLast((toast) => toast.tone === 'error')),
+    };
+  });
   private readonly region = viewChild<ElementRef<HTMLElement>>('region');
   protected readonly regionClass = `${POPOVER_RESET} pointer-events-none fixed inset-x-0 top-auto bottom-0 z-[100] h-auto w-auto flex flex-col items-end gap-2 p-4 sm:top-0 sm:bottom-auto`;
 

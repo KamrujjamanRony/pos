@@ -33,7 +33,7 @@ type Key = number | string | null;
 const LABEL = 'mb-1 block text-[11.5px] font-medium text-muted';
 
 function swatch(name: string): string {
-  return `linear-gradient(135deg, oklch(0.62 0.16 ${hueOf(name)}), oklch(0.52 0.19 ${(hueOf(name) + 40) % 360}))`;
+  return `linear-gradient(135deg, oklch(0.5 0.14 ${hueOf(name)}), oklch(0.44 0.17 ${(hueOf(name) + 40) % 360}))`;
 }
 
 const toId = (value: Key) => (value === null || value === '' ? null : Number(value));
@@ -42,6 +42,8 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
   selector: 'app-pos-terminal',
   imports: [RouterLink, UiButton, UiCombobox, UiCount, UiIcon, UiNumberInput, UiBadge, UiEmpty, UiSkeleton, UiAutofocus, UiRipple],
   template: `
+    <!-- Every screen has one h1; the terminal shows none, so it is for screen readers. -->
+    <h1 class="sr-only">POS terminal</h1>
     <div class="xl:grid xl:h-[calc(100dvh-7rem)] xl:min-h-144 xl:grid-cols-[minmax(0,1fr)_25rem] xl:gap-4">
       <!-- Catalogue. Below xl it grows with the page and the cart lives in a sheet. -->
       <section class="surface-card flex flex-col xl:min-h-0 xl:overflow-hidden">
@@ -135,7 +137,7 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
         <button
           #cartTrigger
           type="button"
-          class="flex w-full items-center gap-3 rounded-2xl bg-brand px-3.5 py-3 text-left text-white shadow-float transition active:scale-[0.99]"
+          class="flex w-full items-center gap-3 rounded-2xl bg-fill-brand px-3.5 py-3 text-left text-white shadow-float transition active:scale-[0.99]"
           aria-controls="pos-cart"
           [attr.aria-expanded]="cartOpen()"
           (click)="openCart()"
@@ -593,7 +595,7 @@ export class PosTerminalPage {
 
   protected chip(active: boolean): string {
     return `shrink-0 rounded-lg px-3 py-2 text-[13px] font-medium whitespace-nowrap transition ${
-      active ? 'bg-brand text-white shadow-soft' : 'bg-surface-2 text-muted hover:text-ink'
+      active ? 'bg-fill-brand text-white shadow-soft' : 'bg-surface-2 text-muted hover:text-ink'
     }`;
   }
 

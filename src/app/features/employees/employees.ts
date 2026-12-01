@@ -46,7 +46,7 @@ const FILE_INPUT =
   'ctl h-auto min-w-0 flex-1 py-1.5 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-soft file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-brand-text';
 
 function swatch(name: string): string {
-  return `linear-gradient(135deg, oklch(0.6 0.16 ${hueOf(name)}), oklch(0.5 0.19 ${(hueOf(name) + 45) % 360}))`;
+  return `linear-gradient(135deg, oklch(0.5 0.14 ${hueOf(name)}), oklch(0.44 0.17 ${(hueOf(name) + 45) % 360}))`;
 }
 
 @Component({

@@ -14,7 +14,7 @@ import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '@/ui/primit
 
 function swatch(seed: string): string {
   const hue = hueOf(seed);
-  return `linear-gradient(135deg, oklch(0.6 0.15 ${hue}), oklch(0.45 0.18 ${(hue + 55) % 360}))`;
+  return `linear-gradient(135deg, oklch(0.5 0.14 ${hue}), oklch(0.42 0.17 ${(hue + 55) % 360}))`;
 }
 
 const FILE_INPUT =

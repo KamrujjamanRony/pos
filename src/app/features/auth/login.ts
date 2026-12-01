@@ -24,7 +24,7 @@ const METRICS = [
     <div class="grid min-h-dvh lg:grid-cols-[1.05fr_1fr]">
       <!-- Brand panel -->
       <section
-        class="relative hidden overflow-hidden bg-linear-to-br from-brand via-brand to-accent p-12 text-white lg:flex lg:flex-col"
+        class="relative hidden overflow-hidden bg-linear-to-br from-fill-brand via-fill-brand to-fill-accent p-12 text-white lg:flex lg:flex-col"
         aria-hidden="true"
       >
         <div class="grid-dots absolute inset-0 opacity-[0.14]"></div>
@@ -65,7 +65,7 @@ const METRICS = [
       </section>
 
       <!-- Form panel -->
-      <section class="relative flex items-center justify-center bg-bg px-5 py-10">
+      <main class="relative flex items-center justify-center bg-bg px-5 py-10">
         <button
           type="button"
           class="absolute top-5 right-5 grid size-9 place-items-center rounded-xl text-muted transition hover:bg-surface-2 hover:text-ink"
@@ -78,7 +78,7 @@ const METRICS = [
         <div class="animate-rise w-full max-w-sm">
           <div class="mb-8 lg:hidden">
             <span
-              class="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-brand to-accent text-white shadow-glow"
+              class="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-fill-brand to-fill-accent text-white shadow-glow"
             >
               <ui-icon name="zap" [size]="24" />
             </span>
@@ -151,7 +151,7 @@ const METRICS = [
             </ui-button>
           </form>
         </div>
-      </section>
+      </main>
     </div>
   `,
 })

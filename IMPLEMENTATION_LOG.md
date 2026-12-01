@@ -2,6 +2,15 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · P3.4 Accessibility pass (session 3)
+In-page checker (kept out of the repo) covering labels, names, ids, alt, tabindex, WCAG text contrast with oklch/gradients/
+opacity, landmarks and h1. Changes: `styles.css` adds `--c-fill-brand/accent/pos/neg` (white text ≥5:1 in both themes) and
+darkens light `muted/faint/pos/neg/warn/info` and dark `faint` to ≥4.5:1 on all surfaces; `button.ts` primary/danger/success,
+selected chips (POS, table pager, users, menus), avatar gradients, logo and login panel use the fills; `pos-terminal.ts`
+sr-only h1; `login.ts` form column is `<main>`; `overlays.ts` toasts announced through sr-only polite/assertive regions
+(verified: a failed sign-in fills the assertive region); `shell.ts` skip link (first Tab stop, focuses `#main-content`
+without touching the URL). Verified: 12 screens × 2 themes + palette + sign-in, zero findings; 95/95; build 91.1 kB.
+
 ## 2026-12-01 · P4.5 Request and bundle review (session 3)
 Measured with `performance.getEntriesByType('resource')` in the dev preview (see TASK_BACKLOG P4.5 for the numbers).
 No duplicate calls found; nothing changed.

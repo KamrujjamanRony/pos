@@ -43,6 +43,13 @@ import { AppTopbar } from './topbar';
         </div>
       }
 
+      <!-- WCAG 2.4.1: the first Tab stop skips the sidebar and top bar. -->
+      <a
+        href="#main-content"
+        class="sr-only rounded-lg bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-float focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-130"
+        (click)="skipToMain($event)"
+        >Skip to main content</a
+      >
       <div class="flex h-dvh overflow-hidden bg-bg">
         <div class="hidden shrink-0 lg:block">
           <app-sidebar />
@@ -64,7 +71,7 @@ import { AppTopbar } from './topbar';
 
         <div class="flex min-w-0 flex-1 flex-col">
           <app-topbar />
-          <main #scroller class="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+          <main #scroller id="main-content" tabindex="-1" class="min-h-0 flex-1 overflow-y-auto outline-none [scrollbar-gutter:stable]">
             @for (key of routeKey(); track key) {
               <div class="route-enter mx-auto w-full max-w-[1600px] p-4 sm:p-6">
                 <router-outlet />
@@ -92,6 +99,12 @@ export class AppShell {
   /** The route content re-enters (and replays its rise) whenever the path changes. */
   protected readonly routeKey = computed(() => [this.path()]);
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+
+  /** Moves focus into the page itself (a plain #fragment would resolve against <base href> and reload). */
+  protected skipToMain(event: Event): void {
+    event.preventDefault();
+    this.scroller()?.nativeElement.focus();
+  }
 
   constructor() {
     restoreLayout();
