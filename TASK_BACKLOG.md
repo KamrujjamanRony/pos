@@ -45,5 +45,5 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] D2 Admin and cashier workflows (sections 4 and 11 of both guides)
 - [x] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
 - [B] D4 Screenshots of main screens with Demo data. Blocked: needs an admin sign-in; as devtest01 the POS catalogue is empty and the dashboard mix shows "Unclassified" (B10), which would mislead readers.
-- [B] D5 Push branches to GitHub. Blocked: needs the user's explicit OK.
+- [x] D5 Push project code to GitHub `main` (user-approved): fast-forwarded from `f3ee10f` to `cee828f`.
 - [B] D6 Production deployment. Blocked: needs the user's explicit OK, and B1/B2 fixed in the API first.

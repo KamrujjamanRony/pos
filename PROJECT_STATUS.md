@@ -13,7 +13,7 @@ Updated: 2026-12-01 (end of session 3).
 | Build | `npx ng build` passes; first load 344.6 kB raw / 91.1 kB transferred. No duplicate requests on main screens (P4.5). |
 | Accessibility | In-page WCAG AA check (labels, names, contrast incl. gradients, landmarks, h1, focus, skip link, live toasts) on 12 screens + palette + sign-in, both themes: zero findings. Full axe-core run needs approval for the dev dependency. |
 | Docs | User guide EN + BN (`docs/USER_GUIDE.*.md`), `docs/DEPLOYMENT.md`, audit `docs/AUDIT-2026-12-01.md`. |
-| Git | `biopro` (c2021cf) → `p0-security` (682b1e5) → `p1-completion` (latest). **Nothing pushed.** |
+| Git | `main` includes `p1-completion` through `cee828f` and is pushed to GitHub. |
 | Production readiness | **Frontend: ready to deploy for testing. Real data: no.** The API must fix B1 (anonymous reads) and B2 (JWT audience) first. |
 
 Remaining work: all unblocked backlog items are done. Left: admin-session browser checks (P4.3 live sale, D4 screenshots), approvals (D5, D6, P4.4, F8, axe/Playwright), backend fixes (B1, B2, B10, B3, B9). See `NEXT_SESSION.md`.
