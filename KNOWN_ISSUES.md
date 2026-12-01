@@ -31,6 +31,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 | F15 | Low | Settings → Connection names the build's configured API (`production → apibiopro…`) even when a local test server proxies `/api` to the dev API. | Documented in both guides; label only. |
 | F16 | Low | **Cancel** (or the sidebar) on the new-invoice/new-purchase form discarded entered lines without asking. | **Fixed** (`confirmLeave`, `ca13e16`). Edit forms keep the saved original. |
 | F17 | Info | The POS receipt shows received = payable; the cash actually handed over and the change are shown only before completing (the API does not store them). | Accepted; reprints could not show them anyway. |
+| F22 | Low | At exactly 1280 px with the sidebar open, the new/edit invoice and purchase line tables scroll sideways by about 50 px (the remove button sits just out of view). All values are readable; collapsing the sidebar or a wider screen shows everything. | Accepted for now; fixing it means narrowing the item column or cell padding. |
 | F7 | Info | Courier-board `edit` gating not observed with real cards (the restricted test user sees no invoices because of B3). | Same `can` mechanism as elsewhere. |
 
 ## Resolved

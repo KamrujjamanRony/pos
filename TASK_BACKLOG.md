@@ -73,6 +73,9 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P6.6 Backlog reviewed: nothing safe and unblocked left (see "What is left" in `NEXT_SESSION.md`).
 - [x] P6.7 `docs/BACKEND-HANDOVER.md` consolidated for B1, B2, B10, B4, B12 (impact, wanted fix, acceptance test).
 - [x] P6.8 Tests 119/119, build OK, local commits; kept test data confirmed present.
+- [x] P6.9 Screenshot cleanup: all 13 retaken without personal data ("Demo Admin", `api.example.com`,
+      display only; no sale posted). Content-area overflow found and fixed in 4 places (`319549c`); reflow
+      re-verified on `<main>`. Open: F22 (line table scrolls ~50 px at exactly 1280 px with the sidebar open).
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)

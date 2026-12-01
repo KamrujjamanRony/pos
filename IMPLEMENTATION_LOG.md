@@ -2,6 +2,20 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 6: screenshot cleanup
+- All 13 screenshots retaken on the final build at 1280×800 (saved 800×500). Display-only substitutions
+  before each capture: admin name → "Demo Admin"/"DA", production API address → `api.example.com`. A page
+  `fetch` guard blocked every write; the receipt dialog was produced by answering Complete sale with the stored
+  BLI26120001 record (no request left the browser). Draft invoice discarded; theme and POS branch preferences
+  restored. Both kept records confirmed present; still 4 invoices.
+- Found while capturing: the content area (`<main>`) scrolled sideways in four places; the earlier reflow
+  check had measured the document. Fixed in `319549c`: `minmax(0,1fr)` grid columns (sales/purchase forms,
+  menus, cash book, expense report), `relative` table wrappers, `.route-enter` fill `backwards` (POS cart
+  sheet), POS "1 unit". Number-box minimums split: amounts 5.5 rem, quantities 3.5 rem.
+- Re-verified: 46 routes at 1280, 640 and 320 px measuring `<main>` (0 overflow, nothing off-screen), axe 0
+  light + dark at 1280 on all routes, tests 119/119, build OK.
+- Guides: note that pictures show "Demo Admin" and `api.example.com`; all image links verified.
+
 ## 2026-12-01 · Session 6: remaining frontend verification
 - Git verified at `a9fe631` (clean, `main`). Tests 116/116 and build passed before any change.
 - **Sign-in re-scan** without signing the admin out: `/login` opened on `127.0.0.1:4400` (separate storage

@@ -5,6 +5,9 @@ supplier. It works in any modern browser (Chrome, Edge, Firefox) on desktop, tab
 
 > বাংলা সংস্করণ: [`USER_GUIDE.bn.md`](USER_GUIDE.bn.md)
 
+The pictures use demo data. The signed-in user is shown as "Demo Admin" and the server address as
+`api.example.com`; your screens show your own name and address.
+
 ## 1. Signing in and out
 
 1. Open the BioPro POS address your administrator gave you.

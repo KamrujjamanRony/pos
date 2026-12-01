@@ -22,7 +22,7 @@ needs no approval or manual tool; the only frontend item left is a real NVDA/JAW
 | Accessibility (axe) | ✅ 46 routes + 2 edit pages + sign-in, light + dark | `ACCESSIBILITY_AUDIT.md` (session 6) |
 | Zoom 200 % / reflow 400 % | ✅ 46 routes + sign-in | same |
 | Screen-reader exposure | ✅ names, roles, states, live regions; page and cart announcements added | same; a real NVDA/JAWS listening pass is still recommended (manual) |
-| Screenshots and guides | ✅ reviewed; guide step 4.2 corrected | `docs/screenshots/README.md` |
+| Screenshots and guides | ✅ all 13 retaken without personal data; guide step 4.2 corrected | `docs/screenshots/README.md` |
 | Backend B1 anonymous reads | ❌ **blocker** | `docs/BACKEND-HANDOVER.md` |
 | Backend B2 JWT aud/iss | ❌ **blocker** | same |
 | Backend B10 non-admin sees no catalogue | ❌ **blocker for cashier accounts** | same |

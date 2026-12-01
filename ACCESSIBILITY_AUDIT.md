@@ -75,8 +75,8 @@ Scanner note: the browser pane was hidden, so CSS transitions froze mid-way in b
 | Sign-in page | `/login` on `127.0.0.1:4400` (own storage origin, so the admin on `localhost` stayed signed in); axe light + dark, clean form and after an empty submit | **0 violations.** Two issues found by inspection and fixed (below) |
 | All 46 routes, final build | axe light + dark via the app's own links; `h1` and failed-request check | **0 violations**, all `h1` present, no request ≥ 400 |
 | Edit pages | `/sales/invoices/edit?id=5` (BLI26120001), `/purchase/entries/edit?id=1`; opened, not saved | **0 violations** light + dark |
-| 200 % zoom | 46 routes at 640×450 CSS px (= 1280×900 at 200 %) + sign-in | No horizontal page scroll; no control off-screen; navigation via "Open navigation" |
-| 400 % reflow (WCAG 1.4.10) | 46 routes at 320×256 + sign-in | Same: pass |
+| 200 % zoom | 46 routes at 640×400 CSS px (= 1280×800 at 200 %) + sign-in, measuring the `<main>` scroller (re-run in the screenshot pass; the first run measured only the document) | No sideways scroll in `<main>`, no control off-screen, after the layout fixes below |
+| 400 % reflow (WCAG 1.4.10) | 46 routes at 320×256 + sign-in, same method | Pass after the layout fixes below |
 | Screen-reader exposure | Accessibility tree, ARIA states and live-region output recorded with a MutationObserver (no NVDA/JAWS installed; Narrator output can't be heard in this environment) | Pass after the fixes below. Details underneath |
 
 **Fixed in session 6**
@@ -88,7 +88,8 @@ Scanner note: the browser pane was hidden, so CSS transitions froze mid-way in b
 | In-app navigation was silent: focus stays on the sidebar link and title changes are not read | 4.1.3 (best practice for SPAs) | Polite live region in the shell announces the page name after each navigation (not on first load) |
 | POS: adding an item by scan or tap gave no spoken feedback | 4.1.3 | Polite region: "ALT Reagent Kit added, 1 in cart. Payable ৳ 3,200.00." `pos-terminal.a11y.spec.ts` |
 | Top loading bar was a `progressbar` outside every landmark (axe `region`, caught mid-request on Opening stock) | best practice | `aria-hidden`: purely visual; background refreshes every minute would be noise |
-| Invoice/purchase editors: Rate box 40 px wide, "3200" shown as "320" | 1.4.4 / 1.4.10 (content cut off) | Numeric table inputs min 6.5 rem; table wrapper scrolls if needed |
+| Invoice/purchase editors: Rate box 40 px wide, "3200" shown as "320" | 1.4.4 / 1.4.10 (content cut off) | Numeric table inputs: amounts min 5.5 rem, quantities 3.5 rem; the table wrapper scrolls if needed |
+| Content area scrolled sideways: sales/purchase forms at 1280 px (Settlement card cut off, caused by the row above), POS 640–1279 px (432 px of empty space: the parked cart sheet), Sales invoices (57 px), Menu registry at 320 px | 1.4.10 Reflow | Grid columns `minmax(0,1fr)`; table wrappers `relative` (contain `sr-only` cells); `.route-enter` animation fills `backwards` so it no longer becomes the cart sheet's containing block (`319549c`) |
 
 **Screen-reader exposure verified (browser, admin):**
 - Spoken on navigation: "POS terminal", "Sales invoices"; on adding an item: the cart line above.
