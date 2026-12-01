@@ -87,7 +87,7 @@ Work top to bottom; a blocked task never stops the ones after it.
       guides EN/BN; 3 tests (122/122). Browser: both screens refuse with no request (page write guard); axe 0.
 - [x] P7.4 Backend recheck (read-only probes): B1, B2, B4, B10 still open; B12 confirmed; B11 answered by the docs;
       B9 unverifiable (no stored file); writes enforced (401/403); a guest token cannot write.
-- [~] P7.5 F rows: **logout-all done** (P7.7). Left: ContactMail, forgot-password — they send real e-mail; need the
+- [B] P7.5 F rows: **logout-all done** (P7.7). Left open by the user's decision (2026-12-01): ContactMail, forgot-password — they send real e-mail; need the
       user's OK and a mail server on the dev API.
 - [x] P7.6 Role E2E with both test users (browser on 127.0.0.1:4400 + API probe). Sidebar, direct URLs (/pos, /admin/*,
       /purchase/*, …/new), action buttons and account menu match the grants; server: 403 naming menu + action outside

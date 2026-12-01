@@ -35,7 +35,7 @@ customer from **Customer registration**.
 ## What is left (needs someone else)
 
 1. **User:** approvals for F8 (Angular 22.3 update, plan in
-   `RELEASE_READINESS.md`), P7.5 (send a ContactMail / forgot-password; needs a mail server),
+   `RELEASE_READINESS.md`), P7.5 left open by the user (ContactMail / forgot-password; needs a mail server, do not send),
    D6 deployment. Optional: one test upload to re-check B9.
 2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, re-probed in session 7): B1, B2, B10, B4, B9. B12 needs
    no API change (optional clearer error); B11 is answered by the docs.
