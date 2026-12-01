@@ -6,6 +6,7 @@ import { print } from '@/lib/print-service';
 import { ListStore } from '@/lib/use-list';
 import { UiColumns, type Point } from '@/ui/charts';
 import { UiFilterBar } from '@/ui/filter-bar';
+import { UiIcon } from '@/ui/icon';
 import { UiSegmented } from '@/ui/overlays';
 import { UiCard, UiEmpty, UiPageHeader, UiSkeleton } from '@/ui/primitives';
 import { UiStat } from '@/ui/stat';
@@ -16,13 +17,13 @@ type Measure = 'netAmount' | 'received' | 'due';
 const MEASURES = [
   { value: 'netAmount' as Measure, label: 'Net' },
   { value: 'received' as Measure, label: 'Received' },
-  { value: 'due' as Measure, label: 'Due' },
+  { value: 'due' as Measure, label: 'Due (unadjusted)' },
 ];
 
 const CHART_TITLE: Record<Measure, string> = {
   netAmount: 'Net sales by day',
   received: 'Cash received by day',
-  due: 'Outstanding raised by day',
+  due: 'Due raised by day (not adjusted for later receipts)',
 };
 
 const COLUMNS: Column<DailySalesRow>[] = [
@@ -32,23 +33,28 @@ const COLUMNS: Column<DailySalesRow>[] = [
   { key: 'discount', header: 'Discount', value: (row) => row.discount, kind: 'money', align: 'right', hideOnMobile: true },
   { key: 'netAmount', header: 'Net', value: (row) => row.netAmount, kind: 'money', align: 'right' },
   { key: 'received', header: 'Received', value: (row) => row.received, kind: 'money', align: 'right', hideOnMobile: true },
-  { key: 'due', header: 'Due', value: (row) => row.due, kind: 'money', align: 'right' },
+  { key: 'due', header: 'Due (unadjusted)', value: (row) => row.due, kind: 'money', align: 'right' },
 ];
 
 @Component({
   selector: 'app-daily-sales-report',
-  imports: [UiColumns, UiFilterBar, UiSegmented, UiCard, UiEmpty, UiPageHeader, UiSkeleton, UiStat, UiTable],
+  imports: [UiColumns, UiFilterBar, UiIcon, UiSegmented, UiCard, UiEmpty, UiPageHeader, UiSkeleton, UiStat, UiTable],
   template: `
     <div class="space-y-4">
       <ui-page-header icon="chart" title="Daily sales" subtitle="Invoice count and value for each trading day in the window.">
         <ui-segmented [options]="measures" [(value)]="measure" ariaLabel="Chart measure" />
       </ui-page-header>
 
+      <p class="flex items-start gap-2 rounded-xl border border-warn/40 bg-warn-soft px-3.5 py-2.5 text-[12.5px] text-ink" role="note">
+        <ui-icon name="alert" [size]="15" class="mt-0.5 shrink-0 text-warn" />
+        <span><strong>Not for settlement.</strong> "Due" here is the amount left unpaid when each invoice was made. The server does not reduce it for receipts recorded later, so it can be higher than what customers really owe. Use the Sales invoices list or the Party ledger for current balances.</span>
+      </p>
+
       <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <ui-stat label="Invoices" [value]="invoiceCount()" format="integer" icon="receipt" [series]="1" />
         <ui-stat label="Net sales" [value]="net()" prefix="৳" icon="money" [series]="3" [trend]="trend()" />
         <ui-stat label="Received" [value]="received()" prefix="৳" icon="wallet" [series]="6" />
-        <ui-stat label="Still due" [value]="due()" prefix="৳" icon="alert" [series]="2" [upIsGood]="false" />
+        <ui-stat label="Due (unadjusted)" [value]="due()" prefix="৳" icon="alert" [series]="2" [upIsGood]="false" />
       </div>
 
       <ui-filter-bar
@@ -133,7 +139,7 @@ export class DailySalesReportPage {
       Discount: row.discount,
       Net: row.netAmount,
       Received: row.received,
-      Due: row.due,
+      'Due (unadjusted)': row.due,
     }));
   }
 
@@ -152,7 +158,7 @@ export class DailySalesReportPage {
         { label: 'Invoices', value: String(this.invoiceCount()) },
         { label: 'Net sales', value: currency(this.net()) },
         { label: 'Received', value: currency(this.received()) },
-        { label: 'Still due', value: currency(this.due()) },
+        { label: 'Due (unadjusted)', value: currency(this.due()) },
       ],
       sections: [
         {
@@ -163,7 +169,7 @@ export class DailySalesReportPage {
             Discount: sum(rows, (row) => row.discount),
             Net: this.net(),
             Received: this.received(),
-            Due: this.due(),
+            'Due (unadjusted)': this.due(),
           },
           emptyMessage: 'No trading days in this window.',
         },

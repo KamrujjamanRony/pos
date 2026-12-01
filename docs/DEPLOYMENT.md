@@ -1,5 +1,8 @@
 # Deployment guide and readiness checklist
 
+> **Session 8:** the production procedure for the Windows VPS is `deploy/RDP-DEPLOYMENT-GUIDE.md` (scripted,
+> dry-run by default, IP-restricted while B1/B2/B10 are open). This page stays as background.
+
 The app is a static Angular build served by IIS. The browser only calls this site's own `/api`;
 IIS forwards it to the POS API, so the API's address never reaches the browser.
 

@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  BioPro POS (Angular build) on IIS, production template. Deploy-Release.ps1 fills the
+  {{TOKENS}} and writes the result as web.config into the new release folder.
+
+    {{BACKEND_ORIGIN}}  scheme://host[:port] of the API, verified by VPS-Preflight.ps1
+                        (today: https://apibiopro.amanstall.com; target design: http://127.0.0.1:<port>)
+    {{BACKEND_HOST}}    Host header the API site answers to (its IIS binding host name)
+
+  API route prefix: /p (the API's controllers use [Route("p/...")]). The browser calls
+  /api/...; only that prefix is proxied, to {{BACKEND_ORIGIN}}/p/..., keeping method,
+  query string, body and the Authorization header (ARR forwards all of them).
+
+  The IP allowlist is NOT in this file: Install-Deployment.ps1 writes it to
+  applicationHost.config for the site, so a file rollback can never drop it.
+-->
+<configuration>
+  <system.webServer>
+    <defaultDocument enabled="true">
+      <files>
+        <clear />
+        <add value="index.html" />
+      </files>
+    </defaultDocument>
+    <directoryBrowse enabled="false" />
+    <staticContent>
+      <remove fileExtension=".webp" />
+      <mimeMap fileExtension=".webp" mimeType="image/webp" />
+      <remove fileExtension=".woff2" />
+      <mimeMap fileExtension=".woff2" mimeType="font/woff2" />
+      <remove fileExtension=".txt" />
+      <mimeMap fileExtension=".txt" mimeType="text/plain" />
+    </staticContent>
+    <httpProtocol>
+      <customHeaders>
+        <remove name="X-Powered-By" />
+        <remove name="X-Content-Type-Options" />
+        <add name="X-Content-Type-Options" value="nosniff" />
+        <remove name="X-Frame-Options" />
+        <add name="X-Frame-Options" value="SAMEORIGIN" />
+        <remove name="Referrer-Policy" />
+        <add name="Referrer-Policy" value="strict-origin-when-cross-origin" />
+        <remove name="Content-Security-Policy" />
+        <add name="Content-Security-Policy" value="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" />
+        <remove name="Permissions-Policy" />
+        <add name="Permissions-Policy" value="camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=()" />
+        <!-- The site is HTTPS-only with a valid certificate (verified 2026-12-01). No includeSubDomains, no preload. -->
+        <remove name="Strict-Transport-Security" />
+        <add name="Strict-Transport-Security" value="max-age=31536000" />
+      </customHeaders>
+    </httpProtocol>
+    <rewrite>
+      <rules>
+        <rule name="Redirect to HTTPS" stopProcessing="true">
+          <match url="(.*)" />
+          <conditions>
+            <add input="{HTTPS}" pattern="^OFF$" />
+            <add input="{HTTP_HOST}" pattern="^(localhost|127\.0\.0\.1)" negate="true" />
+            <!-- Certificate renewal (HTTP-01) must stay reachable over plain http. -->
+            <add input="{REQUEST_URI}" pattern="^/\.well-known/acme-challenge/" negate="true" />
+          </conditions>
+          <action type="Redirect" url="https://{HTTP_HOST}/{R:1}" redirectType="Permanent" appendQueryString="true" />
+        </rule>
+        <!-- Only /api/* is proxied. Angular routes never start with api/. -->
+        <rule name="Proxy API to backend" stopProcessing="true">
+          <match url="^api/(.*)" />
+          <serverVariables>
+            <set name="HTTP_HOST" value="{{BACKEND_HOST}}" />
+          </serverVariables>
+          <action type="Rewrite" url="{{BACKEND_ORIGIN}}/p/{R:1}" appendQueryString="true" />
+        </rule>
+        <rule name="Angular routes" stopProcessing="true">
+          <match url=".*" />
+          <conditions logicalGrouping="MatchAll">
+            <add input="{REQUEST_FILENAME}" matchType="IsFile" negate="true" />
+            <add input="{REQUEST_FILENAME}" matchType="IsDirectory" negate="true" />
+            <add input="{REQUEST_URI}" pattern="^/api(/|$)" negate="true" />
+            <add input="{REQUEST_URI}" pattern="^/\.well-known/" negate="true" />
+            <add
+              input="{REQUEST_URI}"
+              pattern="\.(?:avif|bmp|css|gif|ico|jpe?g|js|json|map|mjs|png|svg|txt|wasm|webmanifest|webp|woff2?|xml)$"
+              negate="true"
+            />
+          </conditions>
+          <action type="Rewrite" url="/index.html" />
+        </rule>
+      </rules>
+      <outboundRules rewriteBeforeCache="true">
+        <rule name="Disable cache for HTML" preCondition="IsHtmlResponse">
+          <match serverVariable="RESPONSE_Cache_Control" pattern=".*" />
+          <action type="Rewrite" value="no-cache, no-store, must-revalidate, max-age=0" />
+        </rule>
+        <!-- API answers carry signed-in data: never cache them in a browser or proxy. -->
+        <rule name="No cache for API">
+          <match serverVariable="RESPONSE_Cache_Control" pattern=".*" />
+          <conditions>
+            <add input="{REQUEST_URI}" pattern="^/api/" />
+          </conditions>
+          <action type="Rewrite" value="no-store" />
+        </rule>
+        <!-- Do not advertise the API's server software. -->
+        <rule name="Hide backend server header">
+          <match serverVariable="RESPONSE_Server" pattern=".+" />
+          <action type="Rewrite" value="" />
+        </rule>
+        <preConditions>
+          <preCondition name="IsHtmlResponse">
+            <add input="{RESPONSE_CONTENT_TYPE}" pattern="^text/html(?:;.*)?$" />
+          </preCondition>
+        </preConditions>
+      </outboundRules>
+    </rewrite>
+  </system.webServer>
+  <location path="api">
+    <system.webServer>
+      <!-- API errors (400 validation, 401 expired token, 403) reach the app unchanged. -->
+      <httpErrors existingResponse="PassThrough" />
+      <caching enabled="false" enableKernelCache="false" />
+    </system.webServer>
+  </location>
+</configuration>

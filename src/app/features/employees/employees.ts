@@ -19,6 +19,7 @@ import { UiModal } from '@/ui/modal';
 import { UiNumberInput } from '@/ui/number-input';
 import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '@/ui/primitives';
 import { UiStat } from '@/ui/stat';
+import { config } from '@/lib/config';
 
 type Key = number | string | null;
 
@@ -229,6 +230,7 @@ function swatch(name: string): string {
             <ng-container
               *ngTemplateOutlet="text; context: { label: 'Present address', key: 'presentAddress', id: 'e-address', wide: true }"
             />
+            @if (uploads) {
             <ui-field
               label="Photo"
               for="e-photo"
@@ -241,6 +243,7 @@ function swatch(name: string): string {
                 <input id="e-photo" type="file" accept="image/*" [class]="fileInput" (change)="pickPhoto($event)" />
               </div>
             </ui-field>
+            }
             <ui-field label="Status" for="e-active">
               <select id="e-active" class="ctl" [value]="form.isActive ? 'true' : 'false'" (change)="set('isActive', $any($event.target).value === 'true')">
                 <option value="true">Active</option>
@@ -291,6 +294,12 @@ function swatch(name: string): string {
               }
             </ul>
 
+            @if (!uploads) {
+              <p class="flex items-start gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-muted" role="note">
+          <ui-icon name="info" [size]="15" class="mt-0.5 shrink-0 text-info" />
+          <span>File uploads are turned off in this release until the server stores and serves uploaded files safely.</span>
+        </p>
+            } @else {
             <div class="space-y-3 rounded-xl border border-line p-3.5">
               <p class="text-[13px] font-semibold text-ink">Upload a document</p>
               <div class="grid gap-3 sm:grid-cols-2">
@@ -310,6 +319,7 @@ function swatch(name: string): string {
                 Upload
               </ui-button>
             </div>
+            }
           </div>
         }
         <div modal-footer class="contents">
@@ -342,6 +352,7 @@ export class EmployeesPage {
 
   protected readonly viewing = signal<Employee | null>(null);
   protected readonly uploading = signal(false);
+  protected readonly uploads = config.uploads;
   protected readonly documentType = signal('Certificate');
   protected readonly documentTitle = signal('');
   protected readonly documentFile = signal<File | null>(null);

@@ -10,6 +10,18 @@ created, changed or deleted in session 6.
 Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev API) · **API** (HTTP probe) ·
 **Blocked** (reason).
 
+## Session 8 (D6 deployment preparation)
+
+- Tests 125/125; `npx ng build` OK, initial 349.52 kB / 89.18 kB transferred, no warnings.
+- Production build on `serve-prod.mjs` (CSP, dev API, admin, read-only): Daily sales note and "Due (unadjusted)";
+  gallery without upload button or file field; employee editor without photo field; documents dialog shows the
+  "uploads off" note. axe 0 on these pages and the documents dialog, light and dark; no console errors.
+- Public production checks (no sign-in, no writes): DNS, certificates, headers, `/api/T` health, B1 row-count probe.
+- `VPS-Preflight.ps1` smoke-run on the developer PC (not elevated, so IIS sections empty): no script errors.
+  All five deploy scripts parse without errors in Windows PowerShell 5.1.
+- Not done (needs the VPS or approval): preflight on the VPS, install, deploy, post-deploy smoke test, login on
+  production. The 46-route × 3-viewport sweep was not repeated (3 pages changed; the session 6/7 sweeps stand).
+
 ## Session 7 (API coverage audit)
 
 | Check | Level | Result |

@@ -9,4 +9,9 @@ export const environment = {
   apiBaseUrl: "/api",
   /** Where `/api` ends up — shown on the settings screen, never called directly. */
   apiTarget: "https://apibiopro.amanstall.com/p",
+  /**
+   * Release switches. Uploads stay off until the API serves uploaded files
+   * and their security is verified (KNOWN_ISSUES B9).
+   */
+  features: { uploads: false },
 };

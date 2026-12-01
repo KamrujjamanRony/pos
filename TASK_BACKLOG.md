@@ -121,4 +121,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] D3 Deployment guide and readiness checklist (`docs/DEPLOYMENT.md`)
 - [x] D4 Screenshots (session 5, admin): see P5 above.
 - [x] D5 Push project code to GitHub `main` (user-approved): fast-forwarded from `f3ee10f` to `cee828f`.
-- [B] D6 Production deployment. Blocked: needs the user's explicit OK, and B1/B2 fixed in the API first.
+- [~] D6 Production deployment (session 8). **Prepared, not deployed.** Release tooling in `deploy/`; uploads off
+  (B9) and Daily sales "Due" labelled unadjusted (B4) in the build. Next: the user runs `VPS-Preflight.ps1` over
+  RDP and shares the report; then the approval gate in `RELEASE_READINESS.md` (IP-restricted release only while
+  B1/B2/B10 are open).

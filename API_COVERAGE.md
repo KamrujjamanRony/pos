@@ -7,6 +7,10 @@ endpoint table in `D:\IIS\pos\docs\30-11-2026\docs\README.md`: both list the sam
 Service layer: `src/app/core/lib/pos-api.ts` (`CrudEndpoint`: `search / byId / create / update / remove / byDocumentNo`),
 `api.ts` (multipart, auth), `document-lookup.ts` (all 11 `By…No` routes). Field mapping: `normalize.ts`.
 
+> **D6 release (session 8):** the production build turns uploads off (`features.uploads: false`) until B9 is fixed:
+> `POST /ImageGallery`, the file part of `PUT /ImageGallery/{id}`, employee `PhotoFile` and
+> `POST /Employee/{id}/Documents` have no control in production. Development builds keep them.
+
 ## Status key
 
 A fully implemented and verified · B integrated, UI incomplete · C API exists, no frontend · D backend blocked or

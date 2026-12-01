@@ -8,4 +8,5 @@ export const environment = {
   name: "development",
   apiBaseUrl: "/api",
   apiTarget: "http://localhost:1005/p",
+  features: { uploads: true },
 };

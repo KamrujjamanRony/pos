@@ -13,4 +13,6 @@ export const config = {
   production: environment.production,
   apiBaseUrl: environment.apiBaseUrl,
   apiTarget: environment.apiTarget,
+  /** File uploads (gallery, employee photo and documents); off in production until B9 is fixed. */
+  uploads: environment.features.uploads,
 };

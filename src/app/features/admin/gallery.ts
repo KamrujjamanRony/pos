@@ -9,6 +9,8 @@ import { toast } from '@/lib/toast';
 import { ListStore } from '@/lib/use-list';
 import { UiButton } from '@/ui/button';
 import { UiFilterBar } from '@/ui/filter-bar';
+import { UiIcon } from '@/ui/icon';
+import { config } from '@/lib/config';
 import { UiModal } from '@/ui/modal';
 import { UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton } from '@/ui/primitives';
 
@@ -22,12 +24,21 @@ const FILE_INPUT =
 
 @Component({
   selector: 'app-gallery',
-  imports: [UiButton, UiFilterBar, UiModal, UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton],
+  imports: [UiButton, UiFilterBar, UiIcon, UiModal, UiBadge, UiEmpty, UiField, UiPageHeader, UiSkeleton],
   template: `
     <div class="space-y-4">
       <ui-page-header icon="image" title="Image gallery" subtitle="Banners, brochures and product artwork the storefront pulls from.">
-        <ui-button can="create" variant="primary" icon="plus" (pressed)="openEditor(null)">Upload image</ui-button>
+        @if (uploads) {
+          <ui-button can="create" variant="primary" icon="plus" (pressed)="openEditor(null)">Upload image</ui-button>
+        }
       </ui-page-header>
+
+      @if (!uploads) {
+        <p class="flex items-start gap-2 rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-[12.5px] text-muted" role="note">
+          <ui-icon name="info" [size]="15" class="mt-0.5 shrink-0 text-info" />
+          <span>File uploads are turned off in this release until the server stores and serves uploaded files safely. Existing images can still be renamed or deleted.</span>
+        </p>
+      }
 
       <ui-filter-bar
         [(search)]="search"
@@ -90,7 +101,7 @@ const FILE_INPUT =
         </div>
       } @else {
         <div class="surface-card">
-          <ui-empty title="No images yet" message="Upload a banner or brochure artwork to get started." icon="image" />
+          <ui-empty title="No images yet" [message]="uploads ? 'Upload a banner or brochure artwork to get started.' : 'Image uploads are off in this release.'" icon="image" />
         </div>
       }
 
@@ -109,9 +120,11 @@ const FILE_INPUT =
               <input id="gi-desc" type="text" class="ctl" [value]="description()" (input)="description.set($any($event.target).value)" />
             </ui-field>
           </div>
-          <ui-field label="Image file" for="gi-file" [hint]="editing() ? 'Leave empty to keep the current image.' : 'PNG or JPG.'">
-            <input id="gi-file" type="file" accept="image/*" [class]="fileInput" (change)="pick($event)" />
-          </ui-field>
+          @if (uploads) {
+            <ui-field label="Image file" for="gi-file" [hint]="editing() ? 'Leave empty to keep the current image.' : 'PNG or JPG.'">
+              <input id="gi-file" type="file" accept="image/*" [class]="fileInput" (change)="pick($event)" />
+            </ui-field>
+          }
           @if (preview()) {
             <div class="overflow-hidden rounded-xl border border-line">
               <img [src]="preview()" alt="Selected image preview" class="max-h-56 w-full object-cover" />
@@ -130,6 +143,7 @@ const FILE_INPUT =
 })
 export class GalleryPage {
   protected readonly fileInput = FILE_INPUT;
+  protected readonly uploads = config.uploads;
   protected readonly skeletons = [0, 1, 2, 3, 4, 5, 6, 7];
   protected readonly swatch = swatch;
   protected readonly initials = initials;

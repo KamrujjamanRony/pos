@@ -50,3 +50,6 @@ Thumbs.db
 
 # Superseded Next.js copy (the current Next app lives in ../pos-biopro-next)
 /nextjs/
+
+# Release packages (built by deploy/New-ReleasePackage.ps1; never committed)
+/release

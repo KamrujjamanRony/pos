@@ -1,5 +1,52 @@
 # Release readiness
 
+## D6 (2026-12-01, session 8): Windows VPS deployment prepared, NOT deployed
+
+**Verdict: deploy only as an IP-restricted release.** Public access stays off until the API owner fixes B1, B2
+and B10. Claude has no VPS access: nothing on the VPS was inspected or changed (public HTTPS checks only).
+
+| Item | Value | Source |
+|---|---|---|
+| Domain / server | `https://biopro.amanstall.com` and API `https://apibiopro.amanstall.com`, same VPS (same A record), IIS 10.0 | DNS + HTTPS headers |
+| HTTPS | Let's Encrypt for both names, valid to 2027-02-27; HTTP → HTTPS 301 already in place | TLS handshake |
+| Live today | an older build of this app (`main-DOE25GYZ.js`) is already public; `/api` proxied by ARR to the API | `index.html`, `X-Powered-By: ARR/3.0` |
+| API | ASP.NET Core .NET 10 (`Project1.dll`); routes `/p/...` come from the controllers; health `GET /p/T` (no secrets) | API docs, local API build |
+| Proxy | `/api/*` → `{BackendOrigin}/p/*` only; Angular fallback excludes `/api` and `/.well-known` | `deploy/iis/web.config.template` |
+| IIS site name, physical path, API hosting/port, DB backup | **unknown: needs the `VPS-Preflight.ps1` report** | — |
+| Tooling | `deploy/`: `New-ReleasePackage.ps1`, `VPS-Preflight.ps1` (read-only), `Install-Deployment.ps1`, `Deploy-Release.ps1`, `Rollback-Release.ps1` (dry run unless `-ConfirmProduction`), `RDP-DEPLOYMENT-GUIDE.md`, `ENVIRONMENT-CHECKLIST.md` | |
+| Auto-migration risk | the API applies pending EF migrations on start (`DbInitializer`): back up the DB before any API restart/redeploy | API docs |
+
+### Security gate
+
+| # | Result (2026-12-01) | Mitigation for the initial release |
+|---|---|---|
+| B1 | **Open on production**: anonymous `POST /p/CustomerRegistration/Search`, `/p/Employee/Search`, `/p/Branch/Search` return rows from the internet, directly and via `biopro.amanstall.com/api`. A fake `Authorization: Bearer x` header also gets data (dev API), so an IIS "header required" rule is **not** a mitigation. | IP allowlist on the frontend site **and** the API site (`Install-Deployment.ps1`). Real fix: API. |
+| B2 | Open (placeholder `aud`/`iss`). Exploitable only by a party holding the signing key. | Allowlist limits exposure; owner sets `JWT:ValidIssuer/ValidAudience` (config + API restart, needs approval). |
+| B10 | Open: non-admin accounts see only their own rows; cashiers cannot sell. | Initial release: administrator accounts only, on allowlisted PCs. Hiding screens is not a security control. |
+| B4 | Open. | Daily sales: amber "Not for settlement" note, "Due (unadjusted)" on screen, print and CSV. |
+| B9 | Open (files not served). | Uploads off in the production build (`features.uploads: false`, enforced by the package script). |
+
+### Initial release feature matrix
+
+| Feature | State |
+|---|---|
+| Sign-in, session renewal, sign-out | on |
+| Dashboard, Ctrl+K, lists, ledgers, stock, cash & bank, loans | on (administrator accounts) |
+| POS, sales/purchase entry, returns, receipts, payments, transfers | on for administrators; **not usable by non-admin roles (B10)** |
+| Reports: profit, top items, by person | on |
+| Report: Daily sales | on; "Due" labelled unadjusted, not for settlement (B4) |
+| Image gallery | list, rename, delete; **upload off** (B9) |
+| Employees | records on; **photo and document upload off** (B9) |
+| Contact mail, forgot password | off (P7.5, no mail server) |
+| Public internet access | **off**: IP allowlist until B1/B2/B10 are fixed |
+
+### Approval gate (nothing below is done without your yes)
+
+Run `VPS-Preflight.ps1` and share the report → I fill in site, binding, path, API port, rewrite target, backup
+state → you approve → `Install-Deployment.ps1 -ConfirmProduction` → `Deploy-Release.ps1 -ConfirmProduction` →
+smoke test (`deploy/RDP-DEPLOYMENT-GUIDE.md` §6). Rollback: `Rollback-Release.ps1` (§7).
+
+
 Date: 2026-12-01 (updated at the end of session 7). Branch `main`; see `NEXT_SESSION.md` for the latest commit.
 
 ## Verdict

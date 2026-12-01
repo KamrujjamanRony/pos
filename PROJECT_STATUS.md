@@ -16,6 +16,10 @@ Updated: 2026-12-01 (end of session 7, final audit).
 | Git | `main`. `origin/main` = `a704047` (pushed from outside the session). Later commits (`319549c` onward) are **local only**. |
 | Production readiness | **Frontend: ready for a test deployment. Real data: no.** API blockers B1, B2, B10. See `RELEASE_READINESS.md`. |
 
+Session 8 (D6): Windows VPS release prepared (`deploy/`, ZIP in `release/`), **not deployed**. B1 confirmed open on
+production; the initial release must be IP-restricted. Uploads off (B9), Daily sales "Due" labelled (B4). Waiting
+for the user's `VPS-Preflight.ps1` report.
+
 Session 7: B12 confirmed and fixed in the frontend; test users and role E2E; F22 and F23 fixed. **No safe, unblocked
 frontend task is left.** Cashier sales are impossible until B10 is fixed (non-admins get 0 items and 0 customers).
 Remaining work needs the user or the API owner: approvals (P7.5 e-mail checks,
