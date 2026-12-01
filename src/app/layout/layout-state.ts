@@ -9,6 +9,23 @@ export const mobileNavOpen = createStore(false);
 /** Command palette visibility. */
 export const paletteOpen = createStore(false);
 
+/** Where focus was when the palette opened; it goes back there when the palette closes without navigating. */
+let paletteOpener: HTMLElement | null = null;
+
+export function openPalette(): void {
+  const active = document.activeElement;
+  paletteOpener = active instanceof HTMLElement && active !== document.body ? active : null;
+  paletteOpen.set(true);
+}
+
+/** Closes the palette. `restoreFocus` is false when it navigates: the new screen takes focus. */
+export function closePalette(restoreFocus: boolean): void {
+  paletteOpen.set(false);
+  const opener = paletteOpener;
+  paletteOpener = null;
+  if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
+}
+
 let restored = false;
 
 export function restoreLayout(): void {

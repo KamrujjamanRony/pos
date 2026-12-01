@@ -6,7 +6,7 @@ import { access, allows } from '@/lib/permissions';
 import { watch } from '@/lib/store';
 import { UiAutofocus } from '../shared/directives/motion';
 import { UiIcon } from '@/ui/icon';
-import { paletteOpen } from './layout-state';
+import { closePalette, openPalette, paletteOpen } from './layout-state';
 import { commandsFor, navigation, type CommandEntry } from './navigation';
 
 const LIST_ID = 'command-palette-results';
@@ -287,7 +287,7 @@ export class AppCommandPalette {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       if (paletteOpen.get()) this.close();
-      else paletteOpen.set(true);
+      else openPalette();
     }
   }
 
@@ -304,8 +304,8 @@ export class AppCommandPalette {
     else this.close();
   }
 
-  protected close(): void {
-    paletteOpen.set(false);
+  protected close(restoreFocus = true): void {
+    closePalette(restoreFocus);
     this.query.set('');
     this.active.set(0);
     this.docStatus.set('idle');
@@ -347,12 +347,12 @@ export class AppCommandPalette {
     // Saved documents change when edited; look them up afresh next time.
     if (action === 'edit') this.found.delete(doc.number);
     const link = documentLink(doc, action);
-    this.close();
+    this.close(false);
     void this.router.navigate([link.path], { queryParams: link.queryParams });
   }
 
   protected go(entry: CommandEntry): void {
-    this.close();
+    this.close(false);
     void this.router.navigateByUrl(entry.path);
   }
 

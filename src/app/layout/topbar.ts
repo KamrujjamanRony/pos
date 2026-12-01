@@ -6,7 +6,7 @@ import { session } from '@/lib/session';
 import { watch } from '@/lib/store';
 import { isDark, systemDark, themePreference, toggleTheme } from '@/lib/theme';
 import { UiIcon } from '@/ui/icon';
-import { mobileNavOpen, paletteOpen } from './layout-state';
+import { mobileNavOpen, openPalette } from './layout-state';
 import { NAVIGATION, currentPath, isUnder } from './navigation';
 
 const NOTES = [
@@ -262,7 +262,7 @@ export class AppTopbar {
   }
 
   protected openPalette(): void {
-    paletteOpen.set(true);
+    openPalette();
   }
 
   protected toggleTheme(event: MouseEvent): void {
