@@ -2,6 +2,9 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Repository metadata
+Added the GitHub repository URL to `package.json`. Verified the existing `origin` remote already points to the same URL.
+
 ## 2026-12-01 · Role label (session 3)
 `auth.ts`: the fallback role label was "Administrator" for everyone; now "Super admin" (token `IsSuperAdmin`) or "User".
 Verified: devtest01 shows "User" after signing in again. D4 deferred (needs admin sign-in, see NEXT_SESSION).
