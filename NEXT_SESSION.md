@@ -1,6 +1,6 @@
 # Next session checkpoint
 
-Updated: 2026-12-01, end of session 6 (verification pass + screenshot cleanup).
+Updated: 2026-12-01, end of session 7 (API coverage audit + B12 fix).
 
 ## State
 
@@ -8,7 +8,10 @@ Updated: 2026-12-01, end of session 6 (verification pass + screenshot cleanup).
   `319549c`). `origin/main` = `a704047` (pushed 12:30 and 12:52 on 2026-12-01 from outside this session). Commits
   after it (`319549c` onward) are **local only**. The user does not want pushes.
 - **Working tree:** clean after the final commit.
-- **Tests:** `npx ng test --watch=false` → **119/119** (18 files). **Build:** `npx ng build` OK, initial
+- **Session 7:** canonical API inventory (195 operations; `node scripts/api-inventory.cjs` regenerates
+  `API_COVERAGE.md`): A 169, D 4, E 19, F 3, B 0, C 0 → 96.0 % of 176 applicable verified, 100 % integrated.
+  B12 confirmed and fixed (customer required in the POS and invoice form). Backend re-probed: B1, B2, B4, B10 open.
+- **Tests:** `npx ng test --watch=false` → **122/122** (18 files). **Build:** `npx ng build` OK, initial
   345.09 kB raw / **91.31 kB** transferred, no warnings.
 - **Session 6 verified (admin, dev API, read-only):** sign-in re-scan (on `127.0.0.1:4400`, own storage
   origin), all 46 routes + both edit pages axe 0 light + dark, 200 % and 400 % reflow on all routes (measured on `<main>`),
@@ -29,9 +32,10 @@ customer from **Customer registration**.
 ## What is left (needs someone else)
 
 1. **User:** approvals for F8 (Angular 22.3 update, plan in
-   `RELEASE_READINESS.md`), P4.4 test users, D6 deployment.
-2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, consolidated in session 6 with acceptance tests): B1, B2,
-   B10, B12 (walk-in `customerId: null`?), B4; also B11, B3, B9.
+   `RELEASE_READINESS.md`), P4.4 test users (then P7.6 role E2E), P7.5 (send a ContactMail / forgot-password,
+   click Sign out everywhere), D6 deployment. Optional: one test upload to re-check B9.
+2. **Backend owner** (`docs/BACKEND-HANDOVER.md`, re-probed in session 7): B1, B2, B10, B4, B9. B12 needs
+   no API change (optional clearer error); B11 is answered by the docs.
 3. Manual: a person listening with NVDA/JAWS (P5.1; exposure already verified, no reader installed here).
    Optional: F22 (invoice/purchase line table scrolls ~50 px at exactly 1280 px with the sidebar open).
 

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lookupStore, lookups } from '@/lib/lookups';
-import type { CashAccount, DiscountType, Item, NamedEntity, SalesEntry } from '@/lib/models';
+import type { CashAccount, Customer, DiscountType, Item, NamedEntity, SalesEntry } from '@/lib/models';
 import { posApi } from '@/lib/pos-api';
 import { toast } from '@/lib/toast';
 import { POS_BRANCH_KEY, PosTerminalPage } from '../pos/pos-terminal';
@@ -13,7 +13,11 @@ import { SalesFormPage } from './sales-form';
 
 const ANALYSER = { id: 1, code: 'AN-001', name: 'Analyser', model: 'X', categoryId: 2, salesPrice: 1250.5 } as Item;
 
+/** A registered customer: the API refuses a sale without one (B12). */
+const CUSTOMER = { id: 5, customerName: 'Walk-in', contactNumber: '00000000000' } as Customer;
+
 interface Totals {
+  customerId: WritableSignal<number | string | null>;
   discount: WritableSignal<number>;
   discountType: WritableSignal<DiscountType>;
   net: Signal<number>;
@@ -41,11 +45,13 @@ beforeEach(() => {
   lookupStore.set((state) => ({
     ...state,
     items: [ANALYSER],
+    customers: [CUSTOMER],
     branches: [{ id: 1, name: 'Main' } as NamedEntity],
     cashAccounts: [{ id: 7, name: 'Counter cash' } as CashAccount],
     ready: true,
   }));
   create = vi.spyOn(posApi.sales, 'create').mockResolvedValue({ invoiceNo: 'BLI00000001', netAmount: 0 } as SalesEntry);
+  vi.spyOn(posApi.customerItemPrices, 'search').mockResolvedValue([]);
   warn = vi.spyOn(toast, 'warn').mockReturnValue(0);
   vi.spyOn(toast, 'success').mockReturnValue(0);
   TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
@@ -53,11 +59,42 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-async function mount<T>(component: new () => unknown): Promise<T> {
+async function mount<T>(component: new () => unknown, customerId: number | null = CUSTOMER.id): Promise<T> {
   const fixture = TestBed.createComponent(component);
+  (fixture.componentInstance as Totals).customerId.set(customerId);
   await fixture.whenStable();
   return fixture.componentInstance as T;
 }
+
+describe('Customer is required (API refuses customerId: null, B12)', () => {
+  // jsdom has no matchMedia; the POS asks it whether the cart is a sheet before focusing the customer box.
+  beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: true })));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('POS: refuses to complete a sale without a customer and sends no request', async () => {
+    const pos = await mount<PosHarness>(PosTerminalPage, null);
+    pos.addToCart(ANALYSER);
+    await pos.checkout();
+    expect(create).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('Choose a customer', expect.stringContaining('Walk-in'));
+  });
+
+  it('POS: posts the chosen customer id', async () => {
+    const pos = await mount<PosHarness>(PosTerminalPage);
+    pos.addToCart(ANALYSER);
+    await pos.checkout();
+    expect(create.mock.calls[0][0]).toMatchObject({ customerId: 5 });
+  });
+
+  it('Invoice form: refuses to save without a customer and sends no request', async () => {
+    const form = await mount<FormHarness>(SalesFormPage, null);
+    form.addItem(ANALYSER);
+    form.receiveAmount.set(0);
+    await form.save();
+    expect(create).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith('Choose a customer', expect.any(String));
+  });
+});
 
 describe('POS terminal totals', () => {
   it('gives change for overpayment and posts only the payable as receiveAmount', async () => {

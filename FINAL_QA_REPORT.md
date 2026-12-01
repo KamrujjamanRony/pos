@@ -10,6 +10,18 @@ created, changed or deleted in session 6.
 Levels: **Unit** (automated, mocked API) · **Browser** (production build, dev API) · **API** (HTTP probe) ·
 **Blocked** (reason).
 
+## Session 7 (API coverage audit)
+
+| Check | Level | Result |
+|---|---|---|
+| Inventory vs docs | API docs | 195 operations; docs and Postman agree |
+| Unauthenticated / unauthorised writes | API | 401 without a token; 403 naming menu + action without the grant; guest 401 |
+| B1 / B2 / B4 / B10 | API | still reproduce (`docs/BACKEND-HANDOVER.md`, "Session 7 recheck") |
+| B12 walk-in | API | `customerId: null` refused (400) → the frontend now requires a customer |
+| POS + invoice without a customer | Browser | "Choose a customer", focus to the picker, 0 write requests; axe 0 |
+| Kept records | API | BLI26120001 and customer id 3 unchanged |
+| Tests / build | Unit | 122/122; build OK, 91.31 kB transferred |
+
 ## Automated
 
 | Check | Result |

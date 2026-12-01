@@ -1,21 +1,21 @@
 # Project status
 
 **BioPro POS** (Angular 22, zoneless, signals, Tailwind 4): front end for the BioPro POS .NET API.
-Updated: 2026-12-01 (end of session 6).
+Updated: 2026-12-01 (end of session 7).
 
 | Area | State |
 |---|---|
-| API coverage | Every documented module has a UI, including edit for all documents and Ctrl+K lookup with preview, edit and print for all 11 number prefixes. Only gap: upload links (blocked by backend B9). See `API_COVERAGE.md`. |
+| API coverage | **195 operations** (canonical inventory, session 7). Applicable 176: **100 % integrated, 169 (96.0 %) verified**; 4 blocked by B9 (files), 3 not run (send e-mail / revoke all sessions). 19 not applicable, each justified. Per-operation matrix: `API_COVERAGE.md`. |
 | Permissions | Grants come only from `userMenu`. Route guard, sidebar, buttons and Ctrl+K share `mayOpenPath`/`allows`. The API enforces writes as well. |
-| Security | `SECURITY_AUDIT.md`. Frontend: no open high findings. Backend: B1 (anonymous reads), B2 (JWT aud/iss), B10 (non-admins see only own rows), B11 (`postBy` from client?) in `docs/BACKEND-HANDOVER.md`. |
-| Tests | **119** unit/component tests pass (`npx ng test --watch=false`). |
-| Build | `npx ng build` passes; first load 344.9 kB raw / **91.28 kB** transferred. `PERFORMANCE_AUDIT.md`. |
+| Security | `SECURITY_AUDIT.md`. Frontend: no open high findings. Backend (re-probed session 7): B1 (anonymous reads), B2 (JWT aud/iss), B10 (non-admins see only own rows) still open; B11 answered by the docs. `docs/BACKEND-HANDOVER.md`. |
+| Tests | **122** unit/component tests pass (`npx ng test --watch=false`). |
+| Build | `npx ng build` passes; first load 345.09 kB raw / **91.31 kB** transferred. `PERFORMANCE_AUDIT.md`. |
 | Accessibility | axe-core 4.14.1: **0 violations on all 46 routes, both edit pages and sign-in**, light and dark; 200 % zoom and 400 % reflow pass; screen-reader exposure reviewed (session 6). Left: a real NVDA/JAWS listening pass. `ACCESSIBILITY_AUDIT.md`. |
 | Browser verification | Admin and restricted user. Live POS sale BLI26120001 on the dev API: payload, change, discount/overpayment refusals, prints and reprint verified; POS branch bug found and fixed. `FINAL_QA_REPORT.md`. |
 | Docs | User guides EN + BN, `docs/DEPLOYMENT.md`, `docs/BACKEND-HANDOVER.md`, audits, `FINAL_QA_REPORT.md`, `RELEASE_READINESS.md`. |
 | Git | `main`. `origin/main` = `a704047` (pushed from outside the session). Later commits (`319549c` onward) are **local only**. |
 | Production readiness | **Frontend: ready for a test deployment. Real data: no.** API blockers B1, B2, B10. See `RELEASE_READINESS.md`. |
 
-Remaining work needs the user or the API owner: approvals (F8
-update, P4.4 test users, D6 deploy), backend answers/fixes (B1, B2, B10, B12, B4 in `docs/BACKEND-HANDOVER.md`;
-also B11, B3, B9), and a manual NVDA/JAWS pass.
+Session 7: B12 confirmed (the API refuses `customerId: null`) and fixed in the frontend (customer required).
+Remaining work needs the user or the API owner: approvals (F8 update, P4.4 test users, P7.5 e-mail/logout-all
+checks, D6 deploy), backend fixes (B1, B2, B10, B4, B9 in `docs/BACKEND-HANDOVER.md`), and a manual NVDA/JAWS pass.

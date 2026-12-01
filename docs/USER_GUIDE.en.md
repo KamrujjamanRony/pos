@@ -49,7 +49,8 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
 2. The cart (**Current sale**) is on the right on a wide screen; on a smaller screen open it with **Review & pay**
    at the bottom. Change quantities with − / +, or remove a line.
 3. Check the **Branch**: the stock leaves this branch. Pick it once; this computer remembers it for the next
-   sales. Then pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
+   sales. Then pick the **Customer** (required: the server refuses a sale without one; for counter sales register
+   one customer such as "Walk-in" and pick it). Their agreed rates (customer price list) apply automatically: the line shows
    "agreed rate".
 4. Optionally set **Sold by** (employee) and **Referred by**, and a **Discount**: a percent, or a Tk amount after pressing the **%** button next to it (it switches to **৳**).
 5. Choose the payment **Mode**: *Cash* or *Bank*, and the **Account**. Enter **Amount received**, or press
@@ -150,6 +151,7 @@ reorder watchlist. Reports: daily sales, gross profit, top items, staff & referr
    they take returns). A read-only auditor gets *view* only.
 3. **Basic Setup**: branches, couriers, departments, categories, units, brands, origins, areas, referral sources.
 4. **Items, customers, suppliers**: register them before trading; set customer price lists if you agree rates.
+   Register one customer named "Walk-in" for counter sales to buyers without an account: every sale needs a customer.
 5. **Cash in hand / Bank entry**: create accounts with opening balances before taking money.
 6. **Settings**: theme, connection status (**API and database OK**), and the **print letterhead** (business
    name, address, phone) that heads every printed document.
@@ -176,5 +178,6 @@ printers; invoices and vouchers print on A4.
 | The amount received is more than the net total | Invoice form only: enter the amount actually received. |
 | Your session has expired | Sign in again. |
 | No sales invoice has this number | The number typed in Ctrl+K doesn't exist. |
+| Choose a customer | The POS or invoice has no customer. Every sale needs one; pick your "Walk-in" customer for counter sales. |
 | Discard this draft? | You are leaving a new invoice or purchase with lines that were not posted. **Keep editing** stays; **Discard** throws the draft away. |
 | No items to sell (POS) | The catalogue came back empty. For accounts without super-admin rights the server currently shows only items that account registered (a known server issue, B10), so a cashier may see an empty catalogue and customer list. Ask the administrator; this needs a server fix, not a different setting in the app. |

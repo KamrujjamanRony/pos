@@ -92,6 +92,16 @@ export function invoiceTotals(
   };
 }
 
+/**
+ * `SalesEntry` needs a customer (API docs; a `null` `customerId` is refused with 400
+ * `VALIDATION_ERROR`, verified on the dev API 2026-12-01). Counter sales use a registered
+ * customer such as "Walk-in" (backend hand-over B12).
+ */
+export const CUSTOMER_REQUIRED = {
+  title: "Choose a customer",
+  message: 'Every sale needs a customer. For counter sales, register one customer such as "Walk-in" and pick it.',
+} as const;
+
 /** A sentence for the first problem, in the words a cashier needs. */
 export function describeInvoiceProblem(problem: InvoiceProblem): string {
   switch (problem) {

@@ -1,7 +1,7 @@
 # Backend handover: API issues the frontend cannot fix
 
 For the owner of the BioPro POS .NET API (`D:\IIS\pos\server`, no source in this repository).
-Consolidated 2026-12-01 (session 6). Evidence comes from plain HTTP calls against the dev API
+Consolidated 2026-12-01 (session 6); every item re-probed in session 7 (see "Session 7 recheck"). Evidence comes from plain HTTP calls against the dev API
 `http://localhost:1005/p` and from the API docs (`D:\IIS\pos\docs\30-11-2026\docs\README.md`, cited
 as "docs §line"). No credentials or tokens are reproduced here.
 
@@ -13,9 +13,24 @@ as "docs §line"). No credentials or tokens are reproduced here.
 | **B2** | High | Any deployment with real data | JWT `aud`/`iss` are placeholders | None |
 | **B10** | High | Cashier (non-admin) accounts | Non-admins see only rows they posted, even master data | None |
 | **B4** | Medium | Accurate "due" in lists and reports | `totalDue` never reflects later receipts/payments; no list-level outstanding | Optional: drop the client workaround |
-| **B12** | Low (needs an answer) | Walk-in counter sales | Docs require `customerId`; the UI offers "Walk-in customer" (`null`) | Depends on the answer (see B12) |
+| **B12** | Low (confirmed; frontend done) | Walk-in counter sales | `customerId: null` is refused with an unhelpful 400; docs require a customer | Done (s7): customer required. Optional API: a clearer error code |
 
-Order of work suggested: B1 → B2 → B10 → B12 (an answer is enough) → B4.
+Order of work suggested: B1 → B2 → B10 → B4 (B12 needs no API change).
+
+## Session 7 recheck (2026-12-01, dev API, read-only; counts and status codes only)
+
+| # | Fresh result | State |
+|---|---|---|
+| B1 | No token: `ItemRegistration`, `CustomerRegistration`, `SupplierRegistration`, `SalesEntry`, `Employee`, `Receipt`, `Menu` Search → 200 with rows; `CashBook/Balance`, `Loan/Balance`, `PartyLedger/CustomerBalance`, `Stock/Search`, `Report/DailySales`, `SalesEntry/ByInvoiceNo/…` → 200. `User/Search` → 401. Note: the docs mark these reads "—" (no auth), so this is the documented design, but it still exposes all business data. | **Open** |
+| B2 | Fresh non-admin token: `aud` = `https://your-frontend-domain.com`, `iss` = `https://localhost:1001`. | **Open** |
+| B10 | Non-admin token vs no token, body `{}`: items 0 vs 2, customers 0 vs 2, suppliers 0 vs 1, sales 0 vs 4, customer prices 0 vs 2; branches 2 vs 2, stock 2 vs 2. | **Open** |
+| B4 | `SalesEntry/Search` Σ`totalDue` = 560,000; receipt allocations 100,000; `Report/DailySales` Σ`totalDue` = 560,000 (UI list shows 460,000). | **Open** |
+| B12 | `POST /SalesEntry` with `customerId: null` (and no lines, so nothing could be saved) → 400 `VALIDATION_ERROR` "The request field is required." (the whole body fails to bind). Same body with `customerId: 1` → 400 "At least one product is required." So `null` is refused before any business check. | **Confirmed**; frontend fixed |
+| B11 | Docs (§19) now say the server stamps `postBy` from the token and ignores the body value. Not write-tested. | Answered on paper |
+| B9 | Gallery has 0 images and the only employee has no photo/NID/documents, so there is no stored file to request. | **Unverified** (no test file; uploading one needs approval) |
+| Writes | No token → 401 on POST/PUT/DELETE `Branch`; non-admin without the grant → 403 "Required permission 'create' on menu 'Branch'"; guest `g-token` → 401 on writes and `User/Search`. | Working as documented |
+| B5 | The non-admin token carries `Permission_*` claims for every top-level menu (Admin, Expense, Loan, …) although the user is granted none of them; the frontend ignores claims and reads only `userMenu` grants. | Open (low); not used |
+
 Related questions that are not part of this hand-over set are at the end (B11, B3, B9).
 
 ---
@@ -123,33 +138,29 @@ from the start of the date range, whose allocation lines are subtracted per invo
 shows the server figure, and both user guides explain the difference. After the fix the workaround can be
 removed (one request less per list); nothing breaks if it stays.
 
-## B12 · Low · Walk-in sales: is `customerId: null` accepted?
+## B12 · Low · Walk-in sales: `customerId: null` is refused (confirmed session 7)
 
 **What happens:** the docs say `branchId`, `customerId` and at least one `details` row are required on
 `POST /p/SalesEntry` (docs §1170) and that `customerId` is checked against `tb_CustomerRegistration`. The
 POS and the New invoice form offer **Walk-in customer** (the default), which sends `customerId: null`.
 
-**Not tested live:** a probe that might create a sale was not run without approval; every sale on the dev
-database names a customer (including the kept test sale BLI26120001).
+**Evidence (session 7, a body that cannot save anything because it has no lines):** `customerId: null` →
+400 `VALIDATION_ERROR`, details "The request field is required." (model binding rejects the whole body);
+`customerId: 1` → 400 "At least one product is required.". So a walk-in sale with `null` could never post.
 
-**Question for the API owner:** does `POST /p/SalesEntry` accept `customerId: null`?
-- **Yes:** please document it (and how such sales appear in customer reports). Frontend: no change.
-- **No (400):** either (a) provide a designated walk-in customer record (an id the frontend can look up,
-  for example a flag on `CustomerRegistration`), and the frontend will preselect it; or (b) confirm that a
-  customer is always required, and the frontend will remove the Walk-in option and require a choice. Both are
-  small frontend changes (POS and invoice form).
+**Frontend (done, session 7):** the POS and the invoice form require a customer, say why ("Choose a customer"),
+move focus to the picker and send nothing. The guides tell shops to register one "Walk-in" customer for counter
+sales. Tests: `invoice-totals.wiring.spec.ts` (3).
 
-**Acceptance test:** `POST /p/SalesEntry` with `customerId: null`, one line and `receiveAmount` = net:
-expected 200 with an invoice number, or a documented 400 code.
+**Optional for the API owner:** return a field-level error (for example `customerId is required`) instead of
+"The request field is required.", and, if wanted, a flagged walk-in customer record the UI could preselect.
 
 ---
 
 ## Related questions (not in this hand-over set)
 
-- **B11 `postBy` from the request body.** Every documented write takes `postBy` from the client. If the
-  server stores it as sent, a user can post under someone else's name and, with B10, decide who sees the
-  record. Please confirm the server stamps `postBy` from the token. The frontend sends the signed-in user
-  name and never falls back to another name.
+- **B11 `postBy` from the request body.** Answered by the docs (§19, 30-11-2026 set): the server stamps
+  `postBy` from the token and ignores the body value. Not write-tested; worth one check by the API owner.
 - **B3** `SalesEntry/Search` returns only the caller's own invoices for non-admins (part of B10);
   reports and the dashboard stay company-wide, so the list and the totals disagree for those users.
 - **B9** `/uploads/{file}` and `/p/uploads/{file}` return 404, so gallery images, employee photos and

@@ -54,7 +54,7 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P5.4 axe sweep of all 46 routes as admin, light + dark: 4 screens fixed (POS cart region, courier button name, staff report list, employee cards). 0 violations. `ce74734`.
 - [x] D4 screenshots: 13 in `docs/screenshots/` (index README), linked from both guides with the worked POS example.
 - [x] P5.5 (P3) New invoice / new purchase: leaving with unposted lines asks "Discard this draft?" (`confirmLeave`, test); "1 items" wording. `ca13e16`.
-- [B] P5.6 Walk-in sales: docs require `customerId`; UI sends `null` (B12). Needs the API owner's answer.
+- [x] P5.6 Walk-in sales (B12): session 7 confirmed the API refuses `customerId: null`; a customer is now required (P7.3).
 - [x] P5.7 Test sale BLI26120001 and the QA TEST customer: **kept in the dev DB on the user's decision (2026-12-01)**. Do not delete unless asked.
 - [~] P5.1 (P3) Screen-reader and 200 % zoom: **zoom done** (session 6: 46 routes at 200 % and 400 %, pass).
       Screen-reader **exposure** done (accessibility tree, live regions; 3 fixes). Left: a person listening with
@@ -76,6 +76,19 @@ Work top to bottom; a blocked task never stops the ones after it.
 - [x] P6.9 Screenshot cleanup: all 13 retaken without personal data ("Demo Admin", `api.example.com`,
       display only; no sale posted). Content-area overflow found and fixed in 4 places (`319549c`); reflow
       re-verified on `<main>`. Open: F22 (line table scrolls ~50 px at exactly 1280 px with the sidebar open).
+
+## P7: session 7 (2026-12-01): API coverage audit
+- [x] P7.1 Canonical API inventory: 195 unique operations from Postman (210 requests), cross-checked with every
+      endpoint table in the docs (same set). Generator: `node scripts/api-inventory.cjs` → `API_COVERAGE.md`.
+- [x] P7.2 Per-operation audit against the service layer and screens: A 169, D 4 (B9 files), E 19 (justified),
+      F 3 (e-mail / revoke all sessions), B 0, C 0. 96.0 % of the 176 applicable operations verified; 100 % integrated.
+- [x] P7.3 B12 fix: POS and invoice form require a customer (`CUSTOMER_REQUIRED`), focus the picker, send nothing;
+      guides EN/BN; 3 tests (122/122). Browser: both screens refuse with no request (page write guard); axe 0.
+- [x] P7.4 Backend recheck (read-only probes): B1, B2, B4, B10 still open; B12 confirmed; B11 answered by the docs;
+      B9 unverifiable (no stored file); writes enforced (401/403); a guest token cannot write.
+- [B] P7.5 F rows: ContactMail, forgot-password, logout-all. Need the user's OK (they send e-mail or end every
+      session) or a mail server on the dev API.
+- [B] P7.6 Non-admin role E2E (cashier, read-only): needs test users (P4.4) and B10 fixed.
 
 ## Final: documentation and release readiness
 - [x] D1 User guide in English and Bangla (`docs/USER_GUIDE.en.md`, `docs/USER_GUIDE.bn.md`)

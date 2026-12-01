@@ -2,6 +2,21 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Session 7: API coverage audit, B12
+- Canonical inventory: `scripts/api-inventory.cjs` reads the Postman collection (210 requests → 195 unique
+  operations) and writes the per-operation matrix in `API_COVERAGE.md`. The docs' endpoint tables list the same
+  set. Every operation traced to its `posApi`/`api` call and screen: A 169, D 4, E 19, F 3, B 0, C 0.
+- Read-only probes on the dev API (counts and status codes only; nothing printed from the credential file): B1, B2,
+  B4, B10 reproduce; writes refused without a token (401) or grant (403); a guest token cannot write.
+- **B12 confirmed:** `customerId: null` → 400 "The request field is required." (the probe body had no lines, so it
+  could not save). Fix: `CUSTOMER_REQUIRED` in `core/lib/invoice-totals.ts`; POS `checkout()` and invoice form
+  `save()` refuse without a customer, toast + focus to the picker; placeholder "Choose a customer"; invoice field
+  marked required with a hint. Guides EN/BN. Tests: 3 new in `invoice-totals.wiring.spec.ts` (posting tests now
+  choose a customer) → 122/122.
+- Browser (production build on 4400, admin, page `fetch` guard blocking writes): POS and new invoice both refuse
+  with "Choose a customer", focus the picker, 0 write requests; axe 0 on the invoice form with the toast shown.
+- Kept records re-checked: BLI26120001 (QA TEST CUSTOMER (session 5), ৳5,760, Chattogram, 1 line) and customer id 3.
+
 ## 2026-12-01 · Session 6: screenshot cleanup
 - All 13 screenshots retaken on the final build at 1280×800 (saved 800×500). Display-only substitutions
   before each capture: admin name → "Demo Admin"/"DA", production API address → `api.example.com`. A page

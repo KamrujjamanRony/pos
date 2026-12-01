@@ -68,6 +68,8 @@ after every milestone and before ending a session.
 
 - API contracts: `D:\IIS\pos\docs\30-11-2026\docs\README.md` and the Postman collection beside it
   are the source of truth. Never invent endpoints, fields or rules.
+- API inventory: `node scripts/api-inventory.cjs` regenerates `API_COVERAGE.md` (195 operations) from the
+  Postman collection; update its status tables when an operation's state changes.
 - Dev API: `http://localhost:1005/p` (proxied as `/api` by `ng serve`). Test data lives only there.
 - Never push, deploy, create accounts, or touch real/production data without the user's explicit OK.
   Local commits of tested milestones are fine; the user does not want pushes (session 5).

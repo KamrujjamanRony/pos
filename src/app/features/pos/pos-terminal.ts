@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { customerPrices, priceFor } from '@/lib/customer-prices';
-import { describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
+import { CUSTOMER_REQUIRED, describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
 import { amountInWords, clamp, currency, hueOf, initials, money, prettyDate, round2, today } from '@/lib/format';
 import { lookupStore, lookups } from '@/lib/lookups';
 import type { Customer, DiscountType, Employee, Item, NamedEntity, PaymentMode, SalesEntry } from '@/lib/models';
@@ -294,7 +294,7 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
                 [(value)]="customerId"
                 [compact]="true"
                 [dropUp]="true"
-                placeholder="Walk-in customer"
+                placeholder="Choose a customer"
               />
             </div>
 
@@ -888,6 +888,11 @@ export class PosTerminalPage {
     const branchId = this.branchId();
     if (branchId === null) {
       toast.warn('No branch', 'Add a branch under Administration → Branches before selling.');
+      return;
+    }
+    if (toId(this.customerId()) === null) {
+      toast.warn(CUSTOMER_REQUIRED.title, CUSTOMER_REQUIRED.message);
+      this.focusInCart('pos-customer');
       return;
     }
     this.saving.set(true);

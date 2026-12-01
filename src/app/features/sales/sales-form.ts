@@ -2,7 +2,7 @@ import { Component, DestroyRef, computed, effect, inject, signal, untracked } fr
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { customerPrices, priceFor } from '@/lib/customer-prices';
 import { amountInWords, clamp, currency, money, prettyDate, round2, today } from '@/lib/format';
-import { describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
+import { CUSTOMER_REQUIRED, describeInvoiceProblem, invoiceTotals } from '@/lib/invoice-totals';
 import { lookupStore, lookups } from '@/lib/lookups';
 import {
   COURIER_CONDITIONS,
@@ -81,7 +81,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                 />
               </ui-field>
 
-              <ui-field label="Customer" for="sf-customer" [hint]="customerHint()">
+              <ui-field label="Customer" for="sf-customer" [hint]="customerHint()" [required]="true">
                 <ui-combobox
                   inputId="sf-customer"
                   [options]="state().customers"
@@ -90,7 +90,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
                   [subOf]="customerSub"
                   [value]="customerId()"
                   (valueChange)="pickCustomer($event)"
-                  placeholder="Walk-in customer"
+                  placeholder="Choose a customer"
                 />
               </ui-field>
 
@@ -398,7 +398,7 @@ export class SalesFormPage {
         : this.pricesLoading()
           ? "Loading this customer's rates…"
           : 'No agreed rates — list prices apply.'
-      : 'Leave empty for a walk-in sale.',
+      : 'Required. For counter sales pick your "Walk-in" customer.',
   );
 
   constructor() {
@@ -596,6 +596,11 @@ export class SalesFormPage {
     const totals = invoiceTotals(details, this.discount(), this.discountType(), this.receiveAmount());
     if (totals.problems.length) {
       toast.warn('Check the invoice', describeInvoiceProblem(totals.problems[0]));
+      return;
+    }
+    if (toId(this.customerId()) === null) {
+      toast.warn(CUSTOMER_REQUIRED.title, CUSTOMER_REQUIRED.message);
+      document.getElementById('sf-customer')?.focus();
       return;
     }
     this.saving.set(true);

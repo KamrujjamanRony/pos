@@ -1,6 +1,6 @@
 # Release readiness
 
-Date: 2026-12-01 (updated at the end of session 6). Branch `main`; see `NEXT_SESSION.md` for the latest commit.
+Date: 2026-12-01 (updated at the end of session 7). Branch `main`; see `NEXT_SESSION.md` for the latest commit.
 
 ## Verdict
 
@@ -12,8 +12,9 @@ needs no approval or manual tool; the only frontend item left is a real NVDA/JAW
 
 | Gate | State | Evidence |
 |---|---|---|
-| Automated tests | ✅ 119/119 | `npx ng test --watch=false`, session 6 |
-| Production build | ✅ 91.28 kB transferred initial | `npx ng build`, no warnings, session 6 |
+| API coverage | ✅ 195 operations audited; 176 applicable: 100 % integrated, 96.0 % verified | `API_COVERAGE.md` (session 7) |
+| Automated tests | ✅ 122/122 | `npx ng test --watch=false`, session 7 |
+| Production build | ✅ 91.31 kB transferred initial | `npx ng build`, no warnings, session 7 |
 | Financial maths matches the API rules | ✅ unit + component tests | `invoice-totals.spec.ts` (14), `invoice-totals.wiring.spec.ts` (payload) |
 | Live POS sale in a browser | ✅ admin, dev API | BLI26120001: payload, change, prints, reprint (`FINAL_QA_REPORT.md`). Found and fixed the branch bug. |
 | Permissions / route guard | ✅ | `permissions.spec.ts`; browser: devtest01 bounced from `/catalogue/items`, `/admin/settings` |
