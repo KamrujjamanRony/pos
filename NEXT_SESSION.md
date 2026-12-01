@@ -5,7 +5,8 @@ Updated: 2026-12-01, end of session 6 (verification pass, admin session kept sig
 ## State
 
 - **Branch:** `main`. Latest commit: run `git log -1` (session 6 ended with a documentation commit after
-  `626ba74`). `origin/main` = `f89b984`; everything after it is **local only**. The user does not want pushes.
+  `626ba74`). `origin/main` = `a9fe631` (pushed 2026-12-01 12:30, before session 6; not by session 6). Session-6
+  commits are **local only**. The user does not want pushes.
 - **Working tree:** clean after the final commit.
 - **Tests:** `npx ng test --watch=false` → **119/119** (18 files). **Build:** `npx ng build` OK, initial
   344.92 kB raw / **91.28 kB** transferred, no warnings.

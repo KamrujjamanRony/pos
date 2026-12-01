@@ -13,7 +13,7 @@ Updated: 2026-12-01 (end of session 6).
 | Accessibility | axe-core 4.14.1: **0 violations on all 46 routes, both edit pages and sign-in**, light and dark; 200 % zoom and 400 % reflow pass; screen-reader exposure reviewed (session 6). Left: a real NVDA/JAWS listening pass. `ACCESSIBILITY_AUDIT.md`. |
 | Browser verification | Admin and restricted user. Live POS sale BLI26120001 on the dev API: payload, change, discount/overpayment refusals, prints and reprint verified; POS branch bug found and fixed. `FINAL_QA_REPORT.md`. |
 | Docs | User guides EN + BN, `docs/DEPLOYMENT.md`, `docs/BACKEND-HANDOVER.md`, audits, `FINAL_QA_REPORT.md`, `RELEASE_READINESS.md`. |
-| Git | `main`. Pushed through `cee828f` (session 4, approved). Session-5 and session-6 commits are **local only**. |
+| Git | `main`. `origin/main` = `a9fe631` (end of session 5, pushed before session 6 began). Session-6 commits are **local only**. |
 | Production readiness | **Frontend: ready for a test deployment. Real data: no.** API blockers B1, B2, B10. See `RELEASE_READINESS.md`. |
 
 Remaining work needs the user or the API owner: approvals (F8
