@@ -109,7 +109,7 @@ function swatch(name: string): string {
                           variant="soft"
                           size="sm"
                           trailingIcon="chevronRight"
-                          [ariaLabel]="'Advance ' + row.invoiceNo"
+                          [ariaLabel]="'Move ' + row.invoiceNo + ' to ' + labelOf(column.value + 1)"
                           (pressed)="move(row, column.value + 1)"
                         >
                           {{ labelOf(column.value + 1) }}

@@ -125,7 +125,7 @@ function swatch(name: string): string {
                 <div class="min-w-0 flex-1">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
-                      <h3 class="truncate text-[14.5px] font-semibold text-ink">{{ person.employeeName }}</h3>
+                      <h2 class="truncate text-[14.5px] font-semibold text-ink">{{ person.employeeName }}</h2>
                       <p class="truncate font-mono text-[11.5px] text-brand-text">{{ person.employeeCode }}</p>
                     </div>
                     <ui-badge [tone]="person.isActive ? 'pos' : 'neutral'">{{ person.isActive ? 'Active' : 'Inactive' }}</ui-badge>
@@ -138,10 +138,13 @@ function swatch(name: string): string {
 
               <dl class="mt-3.5 grid grid-cols-2 gap-2 text-[12px]">
                 @for (fact of facts(person); track fact.label) {
-                  <div class="flex items-center gap-1.5 text-muted">
+                  <!-- dl > div may hold only dt/dd, so the icon lives inside the dd. -->
+                  <div class="text-muted">
                     <dt class="sr-only">{{ fact.label }}</dt>
-                    <ui-icon [name]="fact.icon" [size]="13" />
-                    <dd class="truncate">{{ fact.value }}</dd>
+                    <dd class="flex min-w-0 items-center gap-1.5">
+                      <ui-icon [name]="fact.icon" [size]="13" />
+                      <span class="truncate">{{ fact.value }}</span>
+                    </dd>
                   </div>
                 }
               </dl>

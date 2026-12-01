@@ -13,7 +13,9 @@ import { UiStat } from '@/ui/stat';
 @Component({
   selector: 'app-ranked-list',
   imports: [UiIcon, UiMeter],
+  // The component renders its own <ul>: a custom element between <ul> and <li> breaks the list (axe list/listitem).
   template: `
+    <ul class="space-y-3 border-t border-line p-4">
     @for (row of rows(); track row.id; let i = $index) {
       <li class="stagger flex items-center gap-3" [style.--i]="i">
         <span class="grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-[12px] font-semibold text-muted">
@@ -37,6 +39,7 @@ import { UiStat } from '@/ui/stat';
     } @empty {
       <li class="py-6 text-center text-[13px] text-faint">Nothing to rank yet.</li>
     }
+    </ul>
   `,
   host: { class: 'contents' },
 })
@@ -88,9 +91,7 @@ export class RankedList {
               <ui-empty title="No attributed sales" icon="briefcase" />
             }
           </div>
-          <ul class="space-y-3 border-t border-line p-4">
-            <app-ranked-list [rows]="filteredEmployees()" color="var(--viz-1)" />
-          </ul>
+          <app-ranked-list [rows]="filteredEmployees()" color="var(--viz-1)" />
         </ui-card>
 
         <ui-card heading="Sales by referral source" subheading="Where the business comes from" icon="compass" [padded]="false">
@@ -103,9 +104,7 @@ export class RankedList {
               <ui-empty title="No referral data" icon="compass" />
             }
           </div>
-          <ul class="space-y-3 border-t border-line p-4">
-            <app-ranked-list [rows]="filteredReferrals()" color="var(--viz-3)" icon="compass" />
-          </ul>
+          <app-ranked-list [rows]="filteredReferrals()" color="var(--viz-3)" icon="compass" />
         </ui-card>
       </div>
     </div>

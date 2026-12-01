@@ -206,7 +206,8 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
 
         <!-- One scroller on small screens; on desktop only the lines scroll once space runs out. -->
         <div class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-          <div class="px-3.5 py-3 xl:min-h-40 xl:flex-1 xl:overflow-y-auto">
+          <!-- Focusable so keyboard users can scroll a long cart (axe scrollable-region-focusable). -->
+          <div class="px-3.5 py-3 xl:min-h-40 xl:flex-1 xl:overflow-y-auto" tabindex="0" role="region" aria-label="Cart lines">
             @if (lines().length) {
               <ul class="space-y-2">
                 @for (line of lines(); track line.key) {
