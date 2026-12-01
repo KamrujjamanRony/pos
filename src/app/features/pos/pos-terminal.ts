@@ -7,7 +7,7 @@ import { lookupStore, lookups } from '@/lib/lookups';
 import type { Customer, DiscountType, Employee, Item, NamedEntity, PaymentMode, SalesEntry } from '@/lib/models';
 import { posApi } from '@/lib/pos-api';
 import { print } from '@/lib/print-service';
-import { currentUserName } from '@/lib/session';
+import { currentUserName, hasSuperAdminClaim } from '@/lib/session';
 import { watch } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { UiButton, buttonClass } from '@/ui/button';
@@ -126,6 +126,14 @@ const toId = (value: Key) => (value === null || value === '' ? null : Number(val
                 </button>
               }
             </div>
+          } @else if (state().items.length === 0) {
+            <ui-empty
+              title="No items to sell"
+              [message]="ownRecordsOnly
+                ? 'The server shows your account only the items it registered. Ask an administrator to check your access.'
+                : 'Register items under Catalogue → Items, then they appear here.'"
+              icon="search"
+            />
           } @else {
             <ui-empty title="Nothing matches that search" message="Try a different code, name or category." icon="search" />
           }
@@ -484,6 +492,8 @@ export class PosTerminalPage {
   protected readonly employeeLabel = (row: Employee) => row.employeeName;
 
   protected readonly state = watch(lookupStore);
+  /** Non-admin tokens only see rows they posted themselves (KNOWN_ISSUES B10). */
+  protected readonly ownRecordsOnly = !hasSuperAdminClaim();
   protected readonly search = signal('');
   protected readonly category = signal<number | null>(null);
   protected readonly lines = signal<CartLine[]>([]);

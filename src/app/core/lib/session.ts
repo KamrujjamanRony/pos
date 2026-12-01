@@ -20,16 +20,25 @@ export const sessionRestored = createStore(false);
 /** The session as last written by any tab. */
 export const storedSession = () => readStorage<StoredSession | null>(SESSION_KEY, null);
 
+/**
+ * Sessions saved before the F9 fix carry the old fallback label "Administrator",
+ * which the API never sends. Re-derive it from the token (label only, grants nothing).
+ */
+export function withCurrentRoleLabel(stored: StoredSession | null): StoredSession | null {
+  if (!stored || stored.user?.role !== "Administrator") return stored;
+  return { ...stored, user: { ...stored.user, role: hasSuperAdminClaim(stored) ? "Super admin" : "User" } };
+}
+
 export function restoreSession(): void {
   if (sessionRestored.get()) return;
-  session.set(storedSession());
+  session.set(withCurrentRoleLabel(storedSession()));
   sessionRestored.set(true);
 
   // Every tab follows the stored session. A refresh rotates the refresh token,
   // so a tab still holding the old one would fail its next renewal and sign the
   // user out; a sign-out in one tab ends the others too.
   window.addEventListener("storage", (event) => {
-    if (event.key === SESSION_KEY || event.key === null) session.set(storedSession());
+    if (event.key === SESSION_KEY || event.key === null) session.set(withCurrentRoleLabel(storedSession()));
   });
 }
 
