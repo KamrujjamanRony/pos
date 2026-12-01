@@ -274,6 +274,8 @@ export class PurchaseFormPage {
   protected readonly loaded = signal(false);
   protected readonly documentNo = signal('');
   protected readonly saving = signal(false);
+  /** Set once the API has the document, so leaving afterwards needs no confirmation. */
+  private posted = false;
   protected readonly receiptDate = signal(today());
   protected readonly receiptNo = signal('');
   protected readonly branchId = signal<Key>(null);
@@ -436,6 +438,11 @@ export class PurchaseFormPage {
     });
   }
 
+  /** A new document with lines that has not been posted (see `confirmLeave`). Edits keep the saved original. */
+  hasUnsavedWork(): boolean {
+    return !this.isEdit && !this.posted && this.lines().length > 0;
+  }
+
   protected async save(): Promise<void> {
     const details = this.lines().filter((line) => line.itemId && line.quantity > 0);
     if (!details.length) return void toast.warn('Nothing to post', 'Add at least one line with a quantity.');
@@ -464,6 +471,7 @@ export class PurchaseFormPage {
     try {
       const saved = this.editId ? await posApi.purchases.update(this.editId, payload) : await posApi.purchases.create(payload);
       toast.success(this.editId ? 'Purchase updated' : 'Purchase posted', `${saved.invoiceNo} · ${currency(saved.netAmount)}`);
+      this.posted = true;
       void this.router.navigateByUrl('/purchase/entries');
     } catch {
       /* surfaced by the transport */

@@ -1,5 +1,6 @@
 import { Route, Routes } from '@angular/router';
 import { screenGuard } from './layout/access-guard';
+import { confirmLeave } from './layout/leave-guard';
 
 const APP = 'BioPro POS';
 
@@ -50,7 +51,7 @@ export const routes: Routes = [
 
       root('sales', 'sales/invoices'),
       page('sales/invoices', 'Sales invoices', () => import('./features/sales/sales-list').then((m) => m.SalesListPage)),
-      page('sales/invoices/new', 'New invoice', salesForm),
+      { ...page('sales/invoices/new', 'New invoice', salesForm), canDeactivate: [confirmLeave] },
       page('sales/invoices/edit', 'Edit invoice', salesForm),
       page('sales/returns', 'Sales returns', () =>
         import('./features/sales/sales-returns').then((m) => m.SalesReturnsPage),
@@ -63,7 +64,7 @@ export const routes: Routes = [
       page('purchase/entries', 'Purchase entries', () =>
         import('./features/purchase/purchase-list').then((m) => m.PurchaseListPage),
       ),
-      page('purchase/entries/new', 'New purchase', purchaseForm),
+      { ...page('purchase/entries/new', 'New purchase', purchaseForm), canDeactivate: [confirmLeave] },
       page('purchase/entries/edit', 'Edit purchase', purchaseForm),
       page('purchase/returns', 'Purchase returns', () =>
         import('./features/purchase/purchase-returns').then((m) => m.PurchaseReturnsPage),

@@ -122,7 +122,7 @@ const TH = 'px-3 py-2.5 text-[11px] font-semibold tracking-wider text-faint uppe
             </div>
           </ui-card>
 
-          <ui-card heading="Lines" [subheading]="lines().length + ' items on this invoice'" icon="box" [padded]="false">
+          <ui-card heading="Lines" [subheading]="lines().length + (lines().length === 1 ? ' item' : ' items') + ' on this invoice'" icon="box" [padded]="false">
             <ui-button card-actions variant="soft" size="sm" icon="plus" (pressed)="addBlankLine()">Add line</ui-button>
             <div class="border-b border-line bg-surface-2/50 p-3.5">
               <ui-combobox
@@ -348,6 +348,8 @@ export class SalesFormPage {
   protected readonly loaded = signal(false);
   protected readonly documentNo = signal('');
   protected readonly saving = signal(false);
+  /** Set once the API has the document, so leaving afterwards needs no confirmation. */
+  private posted = false;
   protected readonly invoiceDate = signal(today());
   protected readonly branchId = signal<Key>(null);
   protected readonly customerId = signal<Key>(null);
@@ -579,6 +581,11 @@ export class SalesFormPage {
     });
   }
 
+  /** A new document with lines that has not been posted (see `confirmLeave`). Edits keep the saved original. */
+  hasUnsavedWork(): boolean {
+    return !this.isEdit && !this.posted && this.lines().length > 0;
+  }
+
   protected async save(): Promise<void> {
     const details = this.lines().filter((line) => line.itemId && line.quantity > 0);
     if (!details.length) {
@@ -617,6 +624,7 @@ export class SalesFormPage {
     try {
       const saved = this.editId ? await posApi.sales.update(this.editId, payload) : await posApi.sales.create(payload);
       toast.success(this.editId ? 'Invoice updated' : 'Invoice posted', `${saved.invoiceNo} · ${currency(saved.netAmount)}`);
+      this.posted = true;
       void this.router.navigateByUrl('/sales/invoices');
     } catch {
       /* surfaced by the transport */
