@@ -33,7 +33,7 @@ const LINK_ACTIVE =
         <a
           routerLink="/dashboard"
           class="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-lg"
-          [attr.aria-label]="appName + ' home'"
+          [attr.aria-label]="collapsed() ? appName + ' home' : null"
           (click)="closeMobile()"
         >
           <span
@@ -45,6 +45,7 @@ const LINK_ACTIVE =
             <span class="animate-fade min-w-0">
               <span class="block truncate text-[15px] leading-tight font-semibold text-ink">{{ appName }}</span>
               <span class="block truncate text-[11px] text-faint">{{ tagline }}</span>
+              <span class="sr-only">, home</span>
             </span>
           }
         </a>

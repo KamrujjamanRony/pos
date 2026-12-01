@@ -96,7 +96,7 @@ const MAX_HEIGHT = 340;
       @if (showClear()) {
         <button
           type="button"
-          class="absolute top-1/2 right-8 grid size-5 -translate-y-1/2 place-items-center rounded text-faint transition hover:text-neg"
+          class="absolute top-1/2 right-8 grid size-6 -translate-y-1/2 place-items-center rounded text-faint transition hover:text-neg"
           aria-label="Clear selection"
           (click)="clear($event)"
         >

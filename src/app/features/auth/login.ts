@@ -11,6 +11,11 @@ import { UiIcon } from '@/ui/icon';
 import { UiField } from '@/ui/primitives';
 import { UiAutofocus } from '../../shared/directives/motion';
 
+/** Where to go after sign-in: an in-app path only, never `//host` or `/\host`. */
+export function safeReturnUrl(value: string | null | undefined): string {
+  return value && /^\/(?![/\\])/.test(value) ? value : '/dashboard';
+}
+
 const METRICS = [
   { label: 'Equipment', value: 'Analysers' },
   { label: 'Consumables', value: 'Reagents' },
@@ -185,7 +190,7 @@ export class LoginPage {
     effect(() => {
       if (this.restored() && this.signedIn()) {
         const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
-        void this.router.navigateByUrl(returnUrl?.startsWith('/') ? returnUrl : '/dashboard', { replaceUrl: true });
+        void this.router.navigateByUrl(safeReturnUrl(returnUrl), { replaceUrl: true });
       }
     });
   }

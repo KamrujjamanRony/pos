@@ -166,10 +166,10 @@ function breadcrumbs(url: string): Crumb[] {
           type="button"
           class="flex items-center gap-2.5 rounded-xl py-1 pr-2 pl-1 transition hover:bg-surface-2"
           [attr.aria-expanded]="menuOpen()"
-          aria-label="Account menu"
           (click)="menuOpen.set(!menuOpen())"
         >
           <span
+            aria-hidden="true"
             class="grid size-8 place-items-center rounded-lg text-[12px] font-semibold text-white"
             style="background: linear-gradient(135deg, var(--c-fill-brand), var(--c-fill-accent))"
             >{{ initials(user()?.displayName) }}</span
@@ -178,6 +178,7 @@ function breadcrumbs(url: string): Crumb[] {
             <span class="block text-[13px] leading-tight font-medium text-ink">{{ user()?.displayName }}</span>
             <span class="block text-[11px] text-faint">{{ user()?.role }}</span>
           </span>
+          <span class="sr-only">, account menu</span>
           <ui-icon name="chevronDown" [size]="14" class="hidden text-faint sm:inline-flex" />
         </button>
 

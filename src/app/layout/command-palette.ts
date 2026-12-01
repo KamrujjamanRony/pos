@@ -158,7 +158,7 @@ type DocStatus = 'idle' | 'busy' | 'missing' | 'error';
                       <span class="block truncate font-mono text-[13.5px] font-medium text-ink">Open {{ query().trim().toUpperCase() }}</span>
                       <span
                         class="block truncate text-[11.5px]"
-                        [class]="docStatus() === 'missing' || docStatus() === 'error' ? 'text-neg' : 'text-faint'"
+                        [class]="docStatus() === 'missing' || docStatus() === 'error' ? 'text-neg' : active() < 0 ? 'text-muted' : 'text-faint'"
                         aria-live="polite"
                       >
                         @switch (docStatus()) {
@@ -194,7 +194,8 @@ type DocStatus = 'idle' | 'busy' | 'missing' | 'error';
                     </span>
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-[13.5px] font-medium text-ink">{{ entry.label }}</span>
-                      <span class="block truncate text-[11.5px] text-faint">{{ entry.group }}</span>
+                      <!-- faint on the selected row's brand-soft fill is 4.15:1 in dark; muted passes. -->
+                      <span class="block truncate text-[11.5px]" [class]="i === active() ? 'text-muted' : 'text-faint'">{{ entry.group }}</span>
                     </span>
                     @if (i === active()) {
                       <ui-icon name="arrowRight" [size]="15" class="text-brand-text" />
