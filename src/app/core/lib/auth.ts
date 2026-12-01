@@ -1,7 +1,9 @@
 import { api, ApiError } from "./api";
 import { hueOf } from "./format";
 import type { AuthTokens, LoginRequest, SessionUser } from "./models";
-import { saveSession, session } from "./session";
+import { saveSession, session, tokenClaims } from "./session";
+
+const superAdmin = (token: string) => String(tokenClaims(token).IsSuperAdmin ?? "").toLowerCase() === "true";
 import { createStore } from "./store";
 import { toast } from "./toast";
 
@@ -35,7 +37,8 @@ function persist(raw: RawTokens, fallbackName: string, guest = false): void {
     id: tokens.userId ?? (Number(raw.id) || 0),
     userName,
     displayName: tokens.displayName ?? userName,
-    role: guest ? "Guest" : (tokens.roles?.[0] ?? text(raw.role) ?? "Administrator"),
+    // A label only: access comes from userMenu (permissions.ts). The API sends no role name.
+    role: guest ? "Guest" : (tokens.roles?.[0] ?? text(raw.role) ?? (superAdmin(tokens.token) ? "Super admin" : "User")),
     avatarHue: hueOf(userName),
   };
   saveSession({ tokens, user });

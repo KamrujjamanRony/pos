@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what changed, where, and how it was verified.
 
+## 2026-12-01 · Role label (session 3)
+`auth.ts`: the fallback role label was "Administrator" for everyone; now "Super admin" (token `IsSuperAdmin`) or "User".
+Verified: devtest01 shows "User" after signing in again. D4 deferred (needs admin sign-in, see NEXT_SESSION).
+
 ## 2026-12-01 · P2.3b API-down warning (session 3)
 `api.ts` reports every response status to `connection.ts` (`noteResponse`), which probes `GET /T` with plain `fetch` (no
 recursion through the transport) after a failure, throttled to one check per 5 s while OK and 30 s while down. New

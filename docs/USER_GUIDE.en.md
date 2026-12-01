@@ -46,9 +46,10 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
 2. Open **Review & pay** to see the cart. Change quantities with − / +, or remove a line.
 3. Pick the **Customer**. Their agreed rates (customer price list) apply automatically: the line shows
    "agreed rate".
-4. Optionally set **Sold by** (employee) and **Referred by**, and a **Discount** (percent at the POS; the full invoice form also takes a Tk amount).
+4. Optionally set **Sold by** (employee) and **Referred by**, and a **Discount**: a percent, or a Tk amount after pressing the **%** button next to it (it switches to **৳**).
 5. Choose the payment **Mode**: *Cash* or *Bank*, and the **Account**. Enter **Amount received**, or press
-   **Exact**. Anything not received stays as due on the invoice. (Cash and Bank are the only payment modes the
+   **Exact**. If the customer hands over more than the payable, the POS shows the **change to return** and records
+   only the payable as received. Anything not received stays as due on the invoice. (Cash and Bank are the only payment modes the
    system supports.)
 6. **Complete sale**. You get the invoice number (`BLI…`) with **Print receipt**, **A4 invoice** and **New sale**.
 
@@ -65,8 +66,10 @@ Press **Ctrl + K** (⌘ K on Mac) anywhere.
 
 On a narrow screen the cart is a panel at the bottom; F3, F4 and F9 open it for you.
 
-The server refuses a sale if the branch doesn't hold enough stock ("insufficient stock"), and if more is received
-than the invoice total.
+The server refuses a sale if the branch doesn't hold enough stock ("insufficient stock"). The POS and the invoice
+form check the totals the same way the server does before saving: a discount above the total (or above 100%) is
+shown in orange under the totals and the sale is not sent. On the **New invoice** form, receiving more than the net
+total is also refused (there is no change there): enter what was actually kept.
 
 ## 5. Sales, returns and courier
 
@@ -138,6 +141,8 @@ printers; invoices and vouchers print on A4.
 | No access | Your account lacks the permission for that screen. Ask the administrator. |
 | You do not have *edit* permission on … | The action needs a permission you don't have. |
 | Insufficient stock | The branch doesn't hold enough of an item. |
-| Cannot reach the server | Network or API down. Check **Settings → Connection → Recheck**. |
+| Cannot reach the server | Network or API down. An orange bar under the top bar says whether you are offline, the server is not answering, or its database is down; it checks again every 30 seconds (or press **Check now**) and disappears by itself once the server answers. Nothing can be saved meanwhile. |
+| The discount is more than the invoice total | Lower the discount (a percent can be at most 100). |
+| The amount received is more than the net total | Invoice form only: enter the amount actually received. |
 | Your session has expired | Sign in again. |
 | No sales invoice has this number | The number typed in Ctrl+K doesn't exist. |

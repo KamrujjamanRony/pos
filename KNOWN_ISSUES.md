@@ -25,6 +25,7 @@ Backend/API limitations (B) need the API owner; frontend items (F) are ours. Ful
 | F5 | Low | Image addresses use the bare stored file name; the docs say `{apiBaseUrl}/uploads/{file}`. | Blocked by B9 (P2.1). |
 | F6 | Low | A sales/purchase return recorded without an invoice (possible through the API only) can't be edited in the UI; the user gets a clear message to delete and re-record it. | Accepted. |
 | F8 | Medium | `npm audit` (2026-12-01): `@angular/router` 22.1.x has 3 high advisories (GHSA-ff3f-86qr-9cv3, GHSA-62vg-58rm-qff7, GHSA-57xq-rjx2-v5xh). All are **SSR-only**; this app is client-rendered, so they can't be exploited here. Also `zod` <4.6.6 via `@angular/cli` (build tooling, not shipped). | Upgrade Angular to ≥ 22.2.1 (`ng update @angular/core @angular/cli`). Needs the user's OK (dependency change + network install). |
+| F9 | Low | The top bar called every user without a role in the token "Administrator". | **Fixed** (session 3): "Super admin" from the `IsSuperAdmin` claim, else "User". Label only; access comes from `userMenu`. |
 | F7 | Info | Courier-board `edit` gating not observed with real cards (the restricted test user sees no invoices because of B3). | Same `can` mechanism as elsewhere. |
 
 ## Resolved
